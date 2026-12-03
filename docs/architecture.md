@@ -98,15 +98,25 @@ is tested once.
 
 ## 4. The interview
 
-1. **Demographics and smoking.** Age and sex, then smoking status with cigarettes per day and years. A bare "no"
-   is followed by "did you smoke in the past?". Implausible doses (more than 60 cigarettes a day) are questioned.
-2. **Confirmation.** The agent repeats what it understood in the user's own terms ("you have smoked 10 cigarettes
-   a day for 10 years") and accepts corrections in one turn.
-3. **Symptoms.** One open question; whatever the user mentions is recorded, and each symptom that was not
-   mentioned is then asked individually. "I don't know" leaves a field unobserved, which the model treats
-   differently from "no".
-4. **Risk factors.** Family history, occupational exposure, COPD diagnosis, province.
-5. **Result.** Spoken summary, result screen, report.
+1. **Opening.** One open question: what has been bothering you lately? The answer may contain anything. Symptoms are
+   recorded, and so are age, sex, smoking, family history, occupation, a COPD diagnosis or the province, but only
+   when the sentence really is about them ("I have been coughing for two years" is not two years of smoking;
+   "my brother died of cancer" does not make the user male). Everything else stays unknown.
+2. **Demographics and smoking.** Whatever is still missing: age and sex, then smoking status with cigarettes per
+   day and years. A bare "no" is followed by "did you smoke in the past?". Implausible doses (more than 60
+   cigarettes a day) are questioned.
+3. **Confirmation.** The agent repeats what it understood in the user's own terms ("you have smoked 10 cigarettes
+   a day for 10 years") and accepts corrections in one turn. An unclear answer is asked again; it is never taken
+   as a yes.
+4. **Symptoms.** Each symptom that was not mentioned at the opening is asked individually. "I don't know" leaves a
+   field unobserved, which the model treats differently from "no".
+5. **Risk factors.** Family history, occupational exposure, COPD diagnosis and province, unless already given.
+6. **Result.** Spoken summary, result screen, report.
+
+A checklist in code decides what is still missing, so every required item is either stated by the user or asked;
+nothing is skipped because it "might have been said". With every question the server sends the ready-made answers
+that fit it (yes / no / don't know, woman / man, smoking status, "no complaints"), and the client shows them as
+buttons in both the voice and the text mode.
 
 At any point the user may ask a side question; the agent answers it and returns to the pending question, at most
 three times in a row. The user can end the conversation at any time with the "Bitir" button or by saying so

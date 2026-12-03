@@ -2,15 +2,15 @@
 # oturum: 02_woman_35_all_symptoms  ·  model: v3  ·  nlp: keyword  ·  kanal: test-fixture
 # English note: recorded conversation in Turkish, the language of the app; format and keys in README.md.
 # 4 Kasım 2026 simülasyonu: 35 yaş, aktif içici 18 paket-yıl, aile öyküsü + meslek + yüksek hava, KOAH yok, 7 belirti.
-agent: Merhaba. Sağlıklı bir risk analizi yapabilmem için öncelikle yaşınızı ve cinsiyetinizi belirtir misiniz?
+agent: Merhaba, ben Praevidio. Akciğer sağlığınızla ilgili birkaç soru soracağım. Önce sizi dinleyeyim: son haftalarda sizi rahatsız eden şikâyetleriniz neler? Örneğin öksürük, nefes darlığı, göğüs ağrısı ya da halsizlik. Yoksa 'şikâyetim yok' diyebilirsiniz.
+user: öksürüyorum, nefes darlığım var, göğsüm ağrıyor, hırıltı oluyor, çok halsizim, kan tükürdüm ve kilo verdim
+agent: Şikâyetlerinizi not ettim: öksürük, nefes darlığı, göğüs ağrısı, hırıltı, halsizlik, kan tükürme, kilo kaybı.
+agent: Şimdi sizi biraz tanıyayım. Yaşınızı ve cinsiyetinizi belirtir misiniz?
 user: 35 yaşında kadınım
 agent: Sigara kullanıyor musunuz? Kullanıyorsanız ya da bıraktıysanız, günde kaç adet ve kaç yıl içtiğinizi de söyler misiniz?
 user: günde bir paket, 18 yıldır içiyorum
 agent: Şunları not ettim: 35 yaşındasınız, kadınsınız, 18 yıldır günde 1 paket sigara içiyorsunuz. Doğru mu?
 user: evet
-agent: Teşekkürler. Son haftalarda sizi rahatsız eden şikâyetleriniz neler? Örneğin öksürük, nefes darlığı, göğüs ağrısı, halsizlik gibi; yoksa 'şikâyetim yok' diyebilirsiniz.
-user: öksürüyorum, nefes darlığım var, göğsüm ağrıyor, hırıltı oluyor, çok halsizim, kan tükürdüm ve kilo verdim
-agent: Şunları not ettim: öksürük, nefes darlığı, göğüs ağrısı, hırıltı, halsizlik, kan tükürme, kilo kaybı.
 agent: Birinci derece akrabalarınızda (anne, baba, kardeş) akciğer kanseri öyküsü var mı?
 user: evet
 agent: Şu meslek gruplarından birinde uzun süre çalıştınız mı: inşaat, yıkım, tersane, maden, yalıtım, oto tamir, çimento veya eternit fabrikası?

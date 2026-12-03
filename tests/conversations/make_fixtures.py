@@ -23,8 +23,8 @@ EN_NOTE = "# English note: recorded conversation in Turkish, the language of the
 
 FIXTURES = [
     ("01_pack_year_side_question",
-     ["45 yaşındayım erkeğim", "günde 10 tane, yaklaşık 10 yıldır içiyorum", "5 paket-yıl ne demek ki?", "evet",
-      "şikâyetim yok", "Bu ne demek?", "hayır", "hayır", "hayır", "hayır", "hayır", "hayır", "hayır",
+     ["şikâyetim yok", "45 yaşındayım erkeğim", "günde 10 tane, yaklaşık 10 yıldır içiyorum",
+      "5 paket-yıl ne demek ki?", "evet", "Bu ne demek?", "hayır", "hayır", "hayır", "hayır", "hayır", "hayır", "hayır",
       "hayır", "neden soruyorsunuz?", "hayır", "hayır", "İstanbul"],
      "3 Kasım 2026 kullanıcı bildirimi: '5 paket-yıl ne demek?' sorusu cevapsız kalıyordu (düzeltildi).",
      ['_pack_years=5', 'ajan_der="günde 10 sigara yaklaşık 0,5 paket"', 'ajan_der="üç haftadan uzun"',
@@ -32,8 +32,8 @@ FIXTURES = [
       'ajan_der="bugün bırakırsanız"', 'belirti="none"', 'acil=false', 'bitti=true'],
      {"5 paket-yıl ne demek ki?": "önceden açıklamadan sonraki soruya geçiyordu — artık açıklayıp aynı soruyu tekrar sormalı"}),
     ("02_woman_35_all_symptoms",
-     ["35 yaşında kadınım", "günde bir paket, 18 yıldır içiyorum", "evet",
-      "öksürüyorum, nefes darlığım var, göğsüm ağrıyor, hırıltı oluyor, çok halsizim, kan tükürdüm ve kilo verdim",
+     ["öksürüyorum, nefes darlığım var, göğsüm ağrıyor, hırıltı oluyor, çok halsizim, kan tükürdüm ve kilo verdim",
+      "35 yaşında kadınım", "günde bir paket, 18 yıldır içiyorum", "evet",
       "evet", "evet", "hayır", "Iğdır"],
      "4 Kasım 2026 simülasyonu: 35 yaş, aktif içici 18 paket-yıl, aile öyküsü + meslek + yüksek hava, KOAH yok, 7 belirti.",
      ['_pack_years=18', 'FAMILY_HISTORY=1', 'ASBESTOS=1', 'COPD=0', 'AIR_POLLUTION=2', 'HEMOPTYSIS=1', 'WEIGHT_LOSS=1',
@@ -44,7 +44,7 @@ FIXTURES = [
       'bitti=true'],
      {"Iğdır": "ÇÖZÜLDÜ (4 Kas 2026): 40 yaş altında NICE alarmı yoktu ve 'birkaç haftadır sürüyorsa' deniyordu; belirti katmanı (bugünkü belirtilerin kansere bağlı olma olasılığı, eşik %3) ve her yaşta hemoptizi kuralı ile artık 'kısa sürede hekim' öneriliyor; tam skor ('%14,4 yüksek risk') bantlanmıyor"}),
     ("03_phone_male_45_short_answers",
-     ["45 yaş erkek", "Günde 1 paket 10 yıl", "Evet", "Öksürük göğüs ağrısı halsizlik", "Hayır", "Evet", "Hayır", "Evet",
+     ["Öksürük göğüs ağrısı halsizlik", "45 yaş erkek", "Günde 1 paket 10 yıl", "Evet", "Hayır", "Evet", "Hayır", "Evet",
       "Bilmiyorum", "Hayır", "Hayır", "İstanbul"],
      PHONE_NOTE,
      ['_age_exact=45', 'GENDER=1', '_pack_years=10', 'ajan_der="10 yıldır günde 1 paket sigara içiyorsunuz"',
@@ -54,8 +54,8 @@ FIXTURES = [
      {"45 yaş erkek": "özgün kayıtta: 'Şunu tam alamadım: yaşınızı' — artık ilk cevapta anlaşılmalı",
       "Günde 1 paket 10 yıl": "özgün kayıtta onay 'yaklaşık 10 paket-yıl' diyordu — kullanıcının söylediği biçimde olmalı"}),
     ("04_phone_voice_twenty_packs",
-     ["kırk bir yaşındayım, erkeğim.", "günde yirmi paket, beş yıl.", "günde on tane içiyorum, yarım paket.", "evet",
-      "öksürüyorum, biraz nefes darlığı var. normalin üstünde bir halsizlik de yaşıyorum.",
+     ["öksürüyorum, biraz nefes darlığı var. normalin üstünde bir halsizlik de yaşıyorum.",
+      "kırk bir yaşındayım, erkeğim.", "günde yirmi paket, beş yıl.", "günde on tane içiyorum, yarım paket.", "evet",
       "hayır", "hayır", "hayır", "hayır", "yok.", "evet.", "hayır.", "istanbul."],
      "15 Kasım 2026 ikinci telefon denemesi (iPhone/Chrome, sesli, özgün kayıt llm modu). Özgün kayıtta: STT 'yarım "
      "paket'i 'yirmi paket' duydu ve sorgulanmadı; anılmayan 4 belirti (kan tükürme dahil) sorulmadan 'yok' "
@@ -66,16 +66,16 @@ FIXTURES = [
       '_province="İstanbul"', 'alarm="urgent"', 'bitti=true'],
      {"günde yirmi paket, beş yıl.": "STT hatası ('yarım' → 'yirmi'); günde 20 paket makul değil → ajan sormalı",
       "öksürüyorum, biraz nefes darlığı var. normalin üstünde bir halsizlik de yaşıyorum.":
-          "özgün kayıtta buradan doğrudan aile öyküsüne geçildi; anılmayan 4 belirti tek tek sorulmalı"}),
+          "özgün kayıtta buradan doğrudan aile öyküsüne geçildi; anılmayan 4 belirti (onaydan sonra) tek tek sorulmalı"}),
     ("05_browser_voice_senedir",
-     ["38 yaşındayım, erkek.", "on beş senedir, günde bir paket [sigara kullanımı, ~20 adet/gün].",
-      "hayır, ben böyle bir şey demedim ki.", "günde yarım paket içiyorum", "evet",
-      "geçmeyen bir öksürüğüm var", "hayır", "hayır", "hayır", "hayır", "hayır", "hayır",
+     ["geçmeyen bir öksürüğüm var", "38 yaşındayım, erkek.",
+      "on beş senedir, günde bir paket [sigara kullanımı, ~20 adet/gün].",
+      "hayır, ben böyle bir şey demedim ki.", "günde yarım paket içiyorum", "evet", "hayır", "hayır", "hayır", "hayır", "hayır", "hayır",
       "hayır", "hayır", "hayır", "İstanbul"],
      "3 Aralık 2026 tarayıcı denemesi (Mac/Chrome, sesli, özgün kayıt llm modu). Özgün kayıtta: 'senedir' içindeki "
      "'nedir' yüzünden sigara cevapları ara soru sanılıp yutuldu ve sigara sorusu beş kez soruldu; 'böyle' içindeki "
      "'öyle' yüzünden onaydaki 'hayır' belirsiz sayılıp onay kabul edildi. Bu kayıt düzeltilmiş akıştır "
-     "(keyword modunda oynatılır; onaydaki düzeltme ve 'geçmeyen öksürük' cevabı eklendi).",
+     "(keyword modunda oynatılır; onaydaki düzeltme ve 'geçmeyen öksürük' cevabı eklendi). 3 Aralık'tan beri görüşme açık şikâyet sorusuyla başlar; cevaplar o sıraya göre dizildi.",
      ['_age_exact=38', 'GENDER=1', 'SMOKING=1', '_years_smoked=15', '_cigs_per_day=10', '_pack_years=7.5',
       'ajan_der="15 yıldır günde 1 paket sigara içiyorsunuz"', 'ajan_der="hangisi yanlıştı"',
       'ajan_der="Düzelttim"', 'ajan_demez="tam alamadım"', 'ajan_demez="akciğer hastalığı geçirdiniz"',

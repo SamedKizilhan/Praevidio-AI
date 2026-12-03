@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?style=flat&logo=fastapi&logoColor=white)
 ![pgmpy](https://img.shields.io/badge/pgmpy-Bayesian_network-orange?style=flat)
-![Tests](https://img.shields.io/badge/tests-230_passing-brightgreen?style=flat)
+![Tests](https://img.shields.io/badge/tests-247_passing-brightgreen?style=flat)
 ![License](https://img.shields.io/badge/License-AGPL_v3-blue.svg)
 
 Praevidio AI interviews a person in Turkish, by voice or text, about age, smoking, symptoms and other risk factors.
@@ -30,7 +30,7 @@ Senior project (CMPE 491/492), Department of Computer Engineering, Boğaziçi Un
 
 | | |
 | --- | --- |
-| **Conversation** | A spoken or typed interview in Turkish. One open question about complaints, then only the symptoms that were not mentioned. Accepts "I don't know", repeats what it understood in the user's own words and takes corrections. |
+| **Conversation** | A spoken or typed interview in Turkish. It opens by letting the user describe their complaints, records what was said, and then asks every symptom and risk factor that was not mentioned. Accepts "I don't know", repeats what it understood in the user's own words, takes corrections, and offers ready-made answers as buttons. |
 | **Side questions** | The user can ask "what does pack-year mean?" or "why do you ask?" at any point; the agent explains and returns to its question. |
 | **6-year risk** | Probability of a lung cancer diagnosis in the next six years from risk factors alone, on the PLCOm2012 model for ever-smokers and published incidence for never-smokers. Tied to the 1.5 % screening threshold. |
 | **Symptom layer** | Probability that the present symptoms are due to lung cancer, compared with the 3 % referral threshold of NICE NG12, together with the NICE rule itself and a haemoptysis rule for any age. |
@@ -91,7 +91,7 @@ Every score of every scenario under the three versions is in
 
 ## Validation
 
-- **230 automated tests** (`tests/model`, `tests/api`, `tests/conversations`), none of which call a paid API.
+- **247 automated tests** (`tests/model`, `tests/api`, `tests/conversations`), none of which call a paid API.
 - **Clinical plausibility.** All 127 symptom combinations, on several base profiles, stay inside bounds derived
   from the positive predictive values of Hamilton et al. 2005; v3.0 broke them 270 times, v3.1 never does.
 - **External references.** The 6-year layer is checked against PLCOm2012 and Wakelee 2007, the symptom

@@ -1,8 +1,12 @@
 # Praevidio konuşma kaydı
 # oturum: 05_browser_voice_senedir  ·  model: v3  ·  nlp: keyword  ·  kanal: test-fixture
 # English note: recorded conversation in Turkish, the language of the app; format and keys in README.md.
-# 3 Aralık 2026 tarayıcı denemesi (Mac/Chrome, sesli, özgün kayıt llm modu). Özgün kayıtta: 'senedir' içindeki 'nedir' yüzünden sigara cevapları ara soru sanılıp yutuldu ve sigara sorusu beş kez soruldu; 'böyle' içindeki 'öyle' yüzünden onaydaki 'hayır' belirsiz sayılıp onay kabul edildi. Bu kayıt düzeltilmiş akıştır (keyword modunda oynatılır; onaydaki düzeltme ve 'geçmeyen öksürük' cevabı eklendi).
-agent: Merhaba. Sağlıklı bir risk analizi yapabilmem için öncelikle yaşınızı ve cinsiyetinizi belirtir misiniz?
+# 3 Aralık 2026 tarayıcı denemesi (Mac/Chrome, sesli, özgün kayıt llm modu). Özgün kayıtta: 'senedir' içindeki 'nedir' yüzünden sigara cevapları ara soru sanılıp yutuldu ve sigara sorusu beş kez soruldu; 'böyle' içindeki 'öyle' yüzünden onaydaki 'hayır' belirsiz sayılıp onay kabul edildi. Bu kayıt düzeltilmiş akıştır (keyword modunda oynatılır; onaydaki düzeltme ve 'geçmeyen öksürük' cevabı eklendi). 3 Aralık'tan beri görüşme açık şikâyet sorusuyla başlar; cevaplar o sıraya göre dizildi.
+agent: Merhaba, ben Praevidio. Akciğer sağlığınızla ilgili birkaç soru soracağım. Önce sizi dinleyeyim: son haftalarda sizi rahatsız eden şikâyetleriniz neler? Örneğin öksürük, nefes darlığı, göğüs ağrısı ya da halsizlik. Yoksa 'şikâyetim yok' diyebilirsiniz.
+user: geçmeyen bir öksürüğüm var
+>> 'geçmeyen' içindeki 'geç' atlama sayılıyordu; öksürük kaydedilmeli ve yeniden sorulmamalı
+agent: Şikâyetlerinizi not ettim: öksürük.
+agent: Şimdi sizi biraz tanıyayım. Yaşınızı ve cinsiyetinizi belirtir misiniz?
 user: 38 yaşındayım, erkek.
 agent: Sigara kullanıyor musunuz? Kullanıyorsanız ya da bıraktıysanız, günde kaç adet ve kaç yıl içtiğinizi de söyler misiniz?
 user: on beş senedir, günde bir paket [sigara kullanımı, ~20 adet/gün].
@@ -14,10 +18,6 @@ agent: Peki, hangisi yanlıştı? Doğrusunu söyler misiniz?
 user: günde yarım paket içiyorum
 agent: Düzelttim: 38 yaşındasınız, erkeksiniz, 15 yıldır günde 10 adet sigara içiyorsunuz. Doğru mu?
 user: evet
-agent: Teşekkürler. Son haftalarda sizi rahatsız eden şikâyetleriniz neler? Örneğin öksürük, nefes darlığı, göğüs ağrısı, halsizlik gibi; yoksa 'şikâyetim yok' diyebilirsiniz.
-user: geçmeyen bir öksürüğüm var
->> 'geçmeyen' içindeki 'geç' atlama sayılıyordu; öksürük kaydedilmeli ve yeniden sorulmamalı
-agent: Şunları not ettim: öksürük.
 agent: Şimdi birkaç belirtiyi tek tek soracağım. Lütfen 'evet', 'hayır' ya da 'bilmiyorum' şeklinde yanıtlayın.
 agent: Nefes darlığı yaşıyor musunuz?
 user: hayır

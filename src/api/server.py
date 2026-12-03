@@ -152,6 +152,7 @@ class TurnOut(BaseModel):
     status: Literal["awaiting_input", "processing", "finished", "error", "expired", "ended"]
     messages: List[Message]
     hint: str = Field("", description="Beklenen cevap için ipucu (STT bağlamı)")
+    options: List[str] = Field(default_factory=list, description="Bu soruya hazır cevaplar (istemcide düğme)")
     heard: Optional[str] = Field(None, description="Ses turunda STT'nin anladığı metin")
     result: Optional[Result] = None
     error: Optional[str] = None
@@ -215,6 +216,7 @@ def _result(sess: Session) -> Optional[Result]:
 def _turn_out(sess: Session, msgs: list, heard: Optional[str] = None) -> TurnOut:
     return TurnOut(session_id=sess.id, status=sess.status, messages=_messages(sess, msgs),
                    hint=sess.channel.hint if sess.status == "awaiting_input" else "",
+                   options=list(sess.channel.options) if sess.status == "awaiting_input" else [],
                    heard=heard, result=_result(sess) if sess.status == "finished" else None,
                    error=sess.error or None)
 

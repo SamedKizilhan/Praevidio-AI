@@ -41,7 +41,7 @@ from config import (
     REC_AUTOSTOP, REC_SILENCE_THRESHOLD, REC_SILENCE_SECONDS, REC_WARMUP_SEC,
 )
 from nlp.symptom_extractor import (
-    extract_symptoms, resolve_air_pollution, extract_province, symptom_mentioned, symptom_negated
+    extract_symptoms, resolve_air_pollution, extract_province, extract_open_answer
 )
 from stt.whisper_stt import post_process_medical_terms
 from conversation.clarify import is_side_question, answer_side_question, MAX_SIDE_QUESTIONS
@@ -79,6 +79,10 @@ class Channel:
     def __init__(self, mode: str = "text"):
         self.mode = mode  # "text" | "voice"
         self._oai = None  # tek seferlik OpenAI istemcisi (bağlantı havuzu sızmasın)
+        self.options = []  # beklenen cevap için hazır seçenekler (istemcide düğme olarak gösterilir)
+
+    def set_options(self, options):
+        self.options = list(options or [])
 
     def _client(self):
         if self._oai is None:
@@ -329,11 +333,20 @@ _SYMPTOM_LABELS = {
     "WEIGHT_LOSS": "kilo kaybı",
 }
 
+# Görüşme açık bir soruyla başlar: kullanıcı önce kendi şikâyetini anlatır; söylenenler not edilir ve
+# değinilmeyen her belirti ve risk etkeni sonradan tek tek sorulur.
+OPENING = ("Merhaba, ben Praevidio. Akciğer sağlığınızla ilgili birkaç soru soracağım. Önce sizi dinleyeyim: "
+           "son haftalarda sizi rahatsız eden şikâyetleriniz neler? Örneğin öksürük, nefes darlığı, göğüs ağrısı "
+           "ya da halsizlik. Yoksa 'şikâyetim yok' diyebilirsiniz.")
+OPENING_HINT = ("Kullanıcı şikâyetlerini anlatıyor: öksürük, balgam, kan tükürme, nefes darlığı, "
+                "hırıltı, göğüs ağrısı, halsizlik, kilo kaybı; ya da şikâyeti yok diyor.")
+YES_NO = ["Evet", "Hayır", "Bilmiyorum"]
+
 # Demo'da değişmeyen istemler — başlangıçta önceden seslendirilip önbelleğe alınır
 # (string'ler say() çağrılarıyla birebir aynı olmalı ki önbelleğe düşsünler).
 STATIC_TTS_PROMPTS = [q for _, q in SYMPTOM_QUESTIONS] + [
-    "Merhaba. Sağlıklı bir risk analizi yapabilmem için öncelikle "
-    "yaşınızı ve cinsiyetinizi belirtir misiniz?",
+    OPENING,
+    "Şimdi sizi biraz tanıyayım. Yaşınızı ve cinsiyetinizi belirtir misiniz?",
     "Sigara kullanıyor musunuz? Kullanıyorsanız ya da bıraktıysanız, "
     "günde kaç adet ve kaç yıl içtiğinizi de söyler misiniz?",
     "Yaklaşık kaç yıl boyunca sigara içtiniz?",
@@ -352,9 +365,6 @@ STATIC_TTS_PROMPTS = [q for _, q in SYMPTOM_QUESTIONS] + [
     "bıraktınız mı, yoksa hiç içmediniz mi?",
     "Kaç yıl önce bıraktığınızı tam alamadım; tekrar söyler misiniz?",
     # v3 akışı
-    "Teşekkürler. Son haftalarda sizi rahatsız eden şikâyetleriniz neler? "
-    "Örneğin öksürük, nefes darlığı, göğüs ağrısı, halsizlik gibi; "
-    "yoksa 'şikâyetim yok' diyebilirsiniz.",
     "Şimdi birkaç belirtiyi tek tek soracağım. Lütfen 'evet', 'hayır' ya da "
     "'bilmiyorum' şeklinde yanıtlayın.",
     "Doktorunuz size KOAH, amfizem veya kronik bronşit tanısı koydu mu?",
@@ -468,7 +478,7 @@ class ConversationAgent:
         m = re.search(r"(\d+)\s*(?:yıl|sene|yil)", normalize_tr_numbers(text.lower().replace("̇", "")))
         return int(m.group(1)) if m else None
 
-    def _ask(self, question, parse, reask, stt_hint="", attempts=3):
+    def _ask(self, question, parse, reask, stt_hint="", attempts=3, options=None):
         """
         Soruyu sorar; parse(metin) -> değer veya None. None ise (istenen türde
         cevap yok / sessizlik / halüsinasyon) en fazla `attempts` kez tekrar sorar.
@@ -476,7 +486,7 @@ class ConversationAgent:
         """
         self._say(question)
         for i in range(attempts):
-            heard = self._heard(stt_hint)
+            heard = self._heard(stt_hint, options)
             if is_skip(heard):          # "bilmiyorum" → gözlenmemiş bırak, bezdirme
                 return None
             val = parse(heard)
@@ -492,11 +502,15 @@ class ConversationAgent:
         smoke_hint = ("Kullanıcı sigara kullanımını anlatıyor, örneğin günde yarım paket, günde bir paket, "
                       "on beş yıldır, on yıl önce bıraktım, hiç içmedim.")
 
-        # Soru 1: yaş + cinsiyet (eksikse tekrar sor)
-        self._say("Merhaba. Sağlıklı bir risk analizi yapabilmem için öncelikle "
-                    "yaşınızı ve cinsiyetinizi belirtir misiniz?")
-        for attempt in range(3):
-            ans = self._heard(demo_hint)
+        # Soru 1: yaş + cinsiyet — açılış cevabında söylenmediyse (yalnız eksik olan sorulur)
+        missing = [k for k in ("AGE", "GENDER") if k not in self.evidence]
+        ask_demo = {("AGE", "GENDER"): "Şimdi sizi biraz tanıyayım. Yaşınızı ve cinsiyetinizi belirtir misiniz?",
+                    ("AGE",): "Yaşınızı öğrenebilir miyim?",
+                    ("GENDER",): "Cinsiyetinizi belirtir misiniz?"}
+        if missing:
+            self._say(ask_demo[tuple(missing)])
+        for attempt in range(3 if missing else 0):
+            ans = self._heard(demo_hint, ["Kadın", "Erkek"] if missing == ["GENDER"] else [])
             self._absorb(ans)
             if "AGE" not in self.evidence:               # soru yaş olduğu için yalın sayı da yaştır: "45"
                 age = self._bare_age(ans)
@@ -512,12 +526,15 @@ class ConversationAgent:
                            }.get(tuple(missing), "Yaşınızı ve cinsiyetinizi tam alamadım. Örneğin '45 yaşındayım, "
                                                  "erkeğim' diyebilirsiniz."))
 
-        # Soru 2: sigara durumu + sıklık/süre (paket-yıl)
-        self._say("Sigara kullanıyor musunuz? Kullanıyorsanız ya da bıraktıysanız, "
-                    "günde kaç adet ve kaç yıl içtiğinizi de söyler misiniz?")
+        # Soru 2: sigara durumu + sıklık/süre (paket-yıl) — açılış cevabında söylenmediyse
+        smoke_opts = ["İçiyorum", "Bıraktım", "Hiç içmedim"]
+        ask_smoke = "SMOKING" not in self.evidence
+        if ask_smoke:
+            self._say("Sigara kullanıyor musunuz? Kullanıyorsanız ya da bıraktıysanız, "
+                        "günde kaç adet ve kaç yıl içtiğinizi de söyler misiniz?")
         smoke_ans = ""
-        for attempt in range(3):
-            smoke_ans = self._heard(smoke_hint)
+        for attempt in range(3 if ask_smoke else 0):
+            smoke_ans = self._heard(smoke_hint, smoke_opts)
             self._absorb(smoke_ans)
             if "SMOKING" not in self.evidence and self.nlp_mode == "llm" and smoke_ans:
                 # LLM "on beş senedir, günde bir paket" cevabında durumu boş bırakabiliyor (kullanıcı "içiyorum"
@@ -536,7 +553,7 @@ class ConversationAgent:
             if yn is False:                      # yalın "hayır" → eski mi, hiç mi?
                 before = self._ask("Peki daha önce hiç sigara içtiniz mi?", self._yn,
                                    "Sizi tam anlayamadım; daha önce içtiniz mi, hiç içmediniz mi?",
-                                   "Kullanıcı evet veya hayır diyor.")
+                                   "Kullanıcı evet veya hayır diyor.", options=["Evet", "Hayır"])
                 self.evidence["SMOKING"] = 0
                 if before == 0:
                     self.evidence["_pack_years"] = 0
@@ -692,7 +709,8 @@ class ConversationAgent:
         if not sent:
             return
         hint_yn = "Kullanıcı evet ya da hayır diyor; hayır ise doğrusunu söylüyor, örneğin hayır, yarım paket."
-        ans = self._heard_after(f"Şunları not ettim: {sent}. Doğru mu?", hint_yn)
+        yes_no = ["Evet", "Hayır"]
+        ans = self._heard_after(f"Şunları not ettim: {sent}. Doğru mu?", hint_yn, yes_no)
         for _ in range(2):
             yn = parse_yes_no(ans)
             if yn is True:
@@ -701,15 +719,15 @@ class ConversationAgent:
                 # Belirsiz cevap onay DEĞİLDİR (3 Ara 2026: "hayır, ben böyle bir şey demedim ki" onay sayılmıştı).
                 # Kullanıcı doğrudan düzeltmeyi söylemiş olabilir ("yarım paket"); değilse bir kez daha sor.
                 if not self._apply_correction(ans):
-                    ans = self._heard_after("Doğru anladıysam 'evet', yanlışsa 'hayır' der misiniz?", hint_yn)
+                    ans = self._heard_after("Doğru anladıysam 'evet', yanlışsa 'hayır' der misiniz?", hint_yn, yes_no)
                     yn = parse_yes_no(ans)
                     if yn is not False:
                         if yn is None and self._apply_correction(ans):
-                            ans = self._heard_after(f"Düzelttim: {self._demographics_sentence()}. Doğru mu?", hint_yn)
+                            ans = self._heard_after(f"Düzelttim: {self._demographics_sentence()}. Doğru mu?", hint_yn, yes_no)
                             continue
                         return
                 else:
-                    ans = self._heard_after(f"Düzelttim: {self._demographics_sentence()}. Doğru mu?", hint_yn)
+                    ans = self._heard_after(f"Düzelttim: {self._demographics_sentence()}. Doğru mu?", hint_yn, yes_no)
                     continue
             changed = self._apply_correction(ans)                # düzeltme aynı cümlede mi?
             if not changed:
@@ -720,38 +738,37 @@ class ConversationAgent:
             if not changed:
                 self._say("Düzeltmeyi anlayamadım; not ettiklerimle devam ediyorum.")
                 return
-            ans = self._heard_after(f"Düzelttim: {self._demographics_sentence()}. Doğru mu?", hint_yn)
+            ans = self._heard_after(f"Düzelttim: {self._demographics_sentence()}. Doğru mu?", hint_yn, yes_no)
 
-    def _heard_after(self, question: str, hint: str = "") -> str:
+    def _heard_after(self, question: str, hint: str = "", options=None) -> str:
         self._say(question)
-        return self._heard(hint)
+        return self._heard(hint, options)
 
     # --- Stage 2: Semptomlar — önce AÇIK soru, sonra yalnız eksikler tek tek ---
-    def collect_symptoms(self):
-        # 2a) Açık uçlu: kullanıcı kendi kelimeleriyle anlatır; LLM/keyword çıkarımı
-        ans = self._heard_after(
-            "Teşekkürler. Son haftalarda sizi rahatsız eden şikâyetleriniz neler? "
-            "Örneğin öksürük, nefes darlığı, göğüs ağrısı, halsizlik gibi; "
-            "yoksa 'şikâyetim yok' diyebilirsiniz.",
-            "Kullanıcı şikâyetlerini anlatıyor: öksürük, balgam, kan tükürme, nefes darlığı, "
-            "hırıltı, göğüs ağrısı, halsizlik, kilo kaybı; ya da şikâyeti yok diyor.")
-        if ans and not is_skip(ans):
-            ext = extract_symptoms(post_process_medical_terms(ans), mode=self.nlp_mode)
-            for var, _ in SYMPTOM_QUESTIONS:
-                v = ext.get(var)
-                # 1 → not edilir. 0 ("yok") yalnız llm modunda VE belirti cümlede gerçekten anılmışsa kabul
-                # edilir ("öksürüğüm yok"); anılmayan belirti sorulmamış kalır ve aşağıda tek tek sorulur.
-                # (15 Kas 2026: LLM anılmayan 4 belirtiye 0 döndürdü, kan tükürme dahil hiç sorulmadı.)
-                # keyword modu olumsuzluğu anlamaz ("öksürüğüm yok" → 1) → basit inkâr denetimi 0'a çevirir.
-                if self.nlp_mode != "llm" and v == 1 and symptom_negated(var, ans):
-                    v = 0
-                    self.evidence[var] = 0
-                elif v == 1 or (v == 0 and self.nlp_mode == "llm" and symptom_mentioned(var, ans)):
-                    self.evidence[var] = v
-            found = [q for v, q in _SYMPTOM_LABELS.items() if self.evidence.get(v) == 1]
-            if found:
-                self._say("Şunları not ettim: " + ", ".join(found) + ".")
+    # --- Stage 0: Açılış — kullanıcı önce kendi şikâyetini anlatır ---
+    _NOTED = [("FAMILY_HISTORY", 1, "ailenizde akciğer kanseri öyküsü"), ("ASBESTOS", 1, "riskli bir iş kolunda çalışma"),
+              ("COPD", 1, "KOAH tanısı")]
 
+    def open_complaint(self):
+        """Açık soru; cevaptan belirtiler ve (söylendiyse) yaş, cinsiyet, sigara, aile öyküsü, meslek, KOAH, il
+        güvenli biçimde çıkarılır (nlp.symptom_extractor.extract_open_answer). Çıkarılamayan her alan sonraki
+        aşamalarda sorulur; hiçbir soru "söylenmiş olabilir" diye atlanmaz."""
+        ans = self._heard_after(OPENING, OPENING_HINT, ["Şikâyetim yok"])
+        if not ans or is_skip(ans):
+            return
+        ext = extract_open_answer(ans, mode=self.nlp_mode)
+        self.evidence.update(ext)
+        symptoms = [q for v, q in _SYMPTOM_LABELS.items() if ext.get(v) == 1]
+        other = [label for key, val, label in self._NOTED if ext.get(key) == val]
+        if ext.get("_province"):
+            other.append(f"{ext['_province']} ilinde yaşadığınız")
+        if symptoms:
+            self._say("Şikâyetlerinizi not ettim: " + ", ".join(symptoms) + ".")
+        if other:
+            self._say("Ayrıca not ettiklerim: " + ", ".join(other) + ".")
+
+    # --- Stage 2: Belirtiler — açılışta değinilmeyenler tek tek ---
+    def collect_symptoms(self):
         # 2b) Söylenmeyenleri tek tek sor ("bilmiyorum" → atlanır, gözlenmemiş kalır)
         remaining = [(v, q) for v, q in SYMPTOM_QUESTIONS if v not in self.evidence]
         if remaining:
@@ -776,19 +793,24 @@ class ConversationAgent:
         yn_hint = "Kullanıcı evet veya hayır diyor."
         yn_reask = "Sizi tam anlayamadım; lütfen 'evet' ya da 'hayır' deyin."
 
-        fam = self._ask("Birinci derece akrabalarınızda (anne, baba, kardeş) "
-                        "akciğer kanseri öyküsü var mı?", self._yn, yn_reask, yn_hint)
-        if fam is not None:
-            self.evidence["FAMILY_HISTORY"] = fam
+        # Açılış cevabında söylenmiş olanlar yeniden sorulmaz; söylenmeyen her etken sorulur.
+        if "FAMILY_HISTORY" not in self.evidence:
+            fam = self._ask("Birinci derece akrabalarınızda (anne, baba, kardeş) "
+                            "akciğer kanseri öyküsü var mı?", self._yn, yn_reask, yn_hint)
+            if fam is not None:
+                self.evidence["FAMILY_HISTORY"] = fam
 
-        asb = self._ask("Şu meslek gruplarından birinde uzun süre çalıştınız mı: "
-                        "inşaat, yıkım, tersane, maden, yalıtım, oto tamir, "
-                        "çimento veya eternit fabrikası?", self._yn, yn_reask, yn_hint)
-        if asb is not None:
-            self.evidence["ASBESTOS"] = asb
+        if "ASBESTOS" not in self.evidence:
+            asb = self._ask("Şu meslek gruplarından birinde uzun süre çalıştınız mı: "
+                            "inşaat, yıkım, tersane, maden, yalıtım, oto tamir, "
+                            "çimento veya eternit fabrikası?", self._yn, yn_reask, yn_hint)
+            if asb is not None:
+                self.evidence["ASBESTOS"] = asb
 
         # KOAH / kronik bronşit tanısı (yalnız v3 modelinde düğüm var)
-        if self.model_version != "v2":
+        if self.model_version == "v2":
+            self.evidence.pop("COPD", None)
+        elif "COPD" not in self.evidence:
             copd = self._ask("Doktorunuz size KOAH, amfizem veya kronik bronşit tanısı koydu mu?",
                              self._yn, yn_reask, yn_hint)
             if copd is not None:
@@ -885,7 +907,7 @@ class ConversationAgent:
             return last
         return self._last_q
 
-    def _heard(self, stt_hint: str = "") -> str:
+    def _heard(self, stt_hint: str = "", options=None) -> str:
         """
         Kullanıcı cevabını alır. Cevap yerine ara soru sorulursa ("paket-yıl ne demek?",
         "neden soruyorsunuz?", "tekrar eder misiniz?") önce yanıtlar, sonra son soruyu
@@ -894,6 +916,11 @@ class ConversationAgent:
         """
         ans = ""
         prompt = self._current_prompt()
+        # Hazır cevap düğmeleri: açıkça verilmediyse evet/hayır sorularında üçlü seçenek
+        if options is None:
+            options = YES_NO if "evet" in (stt_hint or "").lower() else []
+        if hasattr(self.ch, "set_options"):
+            self.ch.set_options(options)
         for _ in range(MAX_SIDE_QUESTIONS + 1):
             ans = self.ch.listen(stt_hint) or ""
             if ans:
@@ -918,6 +945,7 @@ class ConversationAgent:
         print("╔══════════════════════════════════════════════════════╗")
         print("║   🩺 PRAEVIDIO AI — Konuşmalı Risk Değerlendirme    ║")
         print("╚══════════════════════════════════════════════════════╝")
+        self.open_complaint()
         self.collect_demographics()
         self.collect_symptoms()
         self.collect_risk_factors()

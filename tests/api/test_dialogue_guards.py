@@ -41,7 +41,8 @@ def client(tmp_path_factory):
     server.API_TOKEN, tr.TRANSCRIPT_DIR = saved, saved_dir
 
 
-def _start(client, mode="keyword"):
+def _start(client, mode="keyword", opening="şikâyetim yok"):
+    """New session with the opening question already answered (pass opening=None to answer it yourself)."""
     out = client.post("/sessions", json={"nlp_mode": mode}).json()
     sid = out["session_id"]
 
@@ -49,6 +50,8 @@ def _start(client, mode="keyword"):
         r = client.post(f"/sessions/{sid}/turn", json={"text": text})
         assert r.status_code == 200, r.text
         return r.json()
+    if opening is not None:
+        turn(opening)
     return sid, turn
 
 
@@ -177,7 +180,7 @@ def test_no_at_the_confirmation_asks_what_was_wrong(client):
     assert "hangisi yanlıştı" in _said(out)
     out = turn("günde yarım paket içiyorum")
     assert "Düzelttim" in _said(out) and "günde 10 adet" in _said(out)
-    assert "şikâyetleriniz" in _said(turn("evet"))
+    assert "tek tek" in _said(turn("evet"))
 
 
 def test_unclear_confirmation_is_not_a_yes(client):
@@ -185,17 +188,18 @@ def test_unclear_confirmation_is_not_a_yes(client):
     turn("38 yaşındayım, erkek.")
     turn("on beş senedir, günde bir paket.")
     out = turn("hmm")
-    assert "'evet'" in _said(out) and "şikâyetleriniz" not in _said(out)
-    assert "şikâyetleriniz" in _said(turn("evet"))
+    assert "'evet'" in _said(out) and "tek tek" not in _said(out)
+    assert "tek tek" in _said(turn("evet"))
 
 
 def test_persistent_cough_in_the_open_answer_is_recorded_not_skipped(client):
-    sid, turn = _start(client)
+    sid, turn = _start(client, opening=None)
+    out = turn("geçmeyen bir öksürüğüm var")
+    assert out["messages"][0]["text"] == "Şikâyetlerinizi not ettim: öksürük."
     turn("38 yaşındayım, erkek.")
     turn("on beş senedir, günde bir paket.")
-    turn("evet")
-    out = turn("geçmeyen bir öksürüğüm var")
-    assert "öksürük" not in out["messages"][-1]["text"].lower()        # not asked again
+    out = turn("evet")
+    assert out["messages"][-1]["text"] == "Nefes darlığı yaşıyor musunuz?"     # cough is not asked again
     assert client.get(f"/sessions/{sid}").json()["evidence"].get("COUGHING") == 1
 
 
@@ -216,3 +220,75 @@ def test_end_button_endpoint(client):
     assert client.post(f"/sessions/{sid}/end").json()["status"] == "ended"          # idempotent
     assert client.post(f"/sessions/{sid}/turn", json={"text": "evet"}).status_code == 409
     assert client.post("/sessions/yok/end").status_code == 404
+
+
+# ───────── the opening question (the conversation starts with the user's own complaint) ─────────
+
+from nlp.symptom_extractor import extract_open_answer  # noqa: E402
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("şikâyetim yok", {}),
+    ("merhaba", {}),
+    ("iki yıldır öksürüyorum, nefes darlığım var", {"COUGHING": 1, "SHORTNESS_OF_BREATH": 1}),       # not 2 years of smoking
+    ("öksürüğüm var ama nefes darlığım yok", {"COUGHING": 1, "SHORTNESS_OF_BREATH": 0}),
+    ("3 yıldır öksürüyorum ve sigara içiyorum", {"COUGHING": 1, "SMOKING": 1}),
+    ("sigara içmiyorum ama 2 aydır öksürüyorum", {"COUGHING": 1, "SMOKING": 0, "_pack_years": 0}),
+    ("62 yaşındayım erkek kardeşim kanserden öldü, halsizim", {"FATIGUE": 1, "_age_exact": 62, "AGE": 2}),  # not his sex,
+    ("göğsümde ağrı var, kilo verdim", {"WEIGHT_LOSS": 1}),                                                # not Ağrı
+    ("babam akciğer kanserinden öldü, ben de öksürüyorum", {"COUGHING": 1, "FAMILY_HISTORY": 1}),
+    ("ailemde akciğer kanseri yok, şikâyetim de yok", {"FAMILY_HISTORY": 0}),
+    ("20 yıl tersanede çalıştım, nefes nefese kalıyorum", {"SHORTNESS_OF_BREATH": 1, "ASBESTOS": 1}),
+    ("koah hastasıyım, öksürük ve balgam var", {"COUGHING": 1, "COPD": 1}),
+    ("38 yaşındayım, erkek. 15 senedir günde bir paket sigara içiyorum, öksürüyorum",
+     {"COUGHING": 1, "_age_exact": 38, "AGE": 0, "GENDER": 1, "SMOKING": 1, "_cigs_per_day": 20,
+      "_years_smoked": 15, "_pack_years": 15.0}),
+    ("izmir'de yaşıyorum, 55 yaşında kadınım, sigarayı 5 yıl önce bıraktım",
+     {"_age_exact": 55, "AGE": 1, "GENDER": 0, "SMOKING": 0, "_years_quit": 5, "AIR_POLLUTION": 1, "_province": "İzmir"}),
+])
+def test_opening_answer_takes_only_what_was_said(text, expected):
+    assert extract_open_answer(text, "keyword") == expected
+
+
+def test_everything_said_at_the_opening_is_not_asked_again(client):
+    sid, turn = _start(client, opening=None)
+    out = turn("38 yaşındayım, erkek. 15 senedir günde bir paket sigara içiyorum, öksürüyorum. "
+               "Babam akciğer kanserinden öldü.")
+    texts = [m["text"] for m in out["messages"]]
+    assert texts[0] == "Şikâyetlerinizi not ettim: öksürük."
+    assert texts[1] == "Ayrıca not ettiklerim: ailenizde akciğer kanseri öyküsü."
+    assert texts[-1].startswith("Şunları not ettim: 38 yaşındasınız, erkeksiniz, 15 yıldır günde 1 paket")
+    assert out["options"] == ["Evet", "Hayır"]
+    asked = [turn("evet")["messages"][-1]["text"]]                 # first missing symptom
+    for _ in range(9):
+        asked.append(turn("hayır")["messages"][-1]["text"])
+    joined = " | ".join(asked)
+    assert "öksürük şikâyetiniz" not in joined and "akrabalarınızda" not in joined      # said at the opening
+    for must in ("Nefes darlığı", "Göğüs ağrınız", "hırıltı", "halsizlik", "kan tükürdüğünüz", "kilo kaybınız",
+                 "meslek gruplarından", "KOAH", "Hangi ilde"):
+        assert must in joined, must                                                     # everything else is asked
+    assert client.get(f"/sessions/{sid}").json()["evidence"]["FAMILY_HISTORY"] == 1
+
+
+def test_nothing_useful_at_the_opening_means_everything_is_asked(client):
+    sid, turn = _start(client, opening=None)
+    out = turn("erkek kardeşim kanserden öldü")                    # no symptom, not his own sex, cancer type unknown
+    assert "Yaşınızı ve cinsiyetinizi" in out["messages"][-1]["text"]
+    ev = client.get(f"/sessions/{sid}").json()["evidence"]
+    assert "GENDER" not in ev and "FAMILY_HISTORY" not in ev
+
+
+def test_quick_reply_options_follow_the_question(client):
+    out = client.post("/sessions", json={"nlp_mode": "keyword"}).json()
+    sid = out["session_id"]
+    turn = lambda t: client.post(f"/sessions/{sid}/turn", json={"text": t}).json()
+    assert out["options"] == ["Şikâyetim yok"]
+    assert turn("Şikâyetim yok")["options"] == []                              # age and sex: free answer
+    out = turn("45")
+    assert "Cinsiyetinizi" in out["messages"][-1]["text"] and out["options"] == ["Kadın", "Erkek"]
+    assert turn("Erkek")["options"] == ["İçiyorum", "Bıraktım", "Hiç içmedim"]
+    out = turn("Hiç içmedim")
+    assert "hiç sigara içmediniz" in out["messages"][-1]["text"] and out["options"] == ["Evet", "Hayır"]
+    out = turn("Evet")
+    assert out["messages"][-1]["text"].endswith("öksürük şikâyetiniz var mı?")
+    assert out["options"] == ["Evet", "Hayır", "Bilmiyorum"]

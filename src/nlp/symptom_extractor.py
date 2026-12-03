@@ -485,3 +485,109 @@ def symptom_negated(var: str, text: str) -> bool:
         if re.search(rf"{st}\w*(?:\s+\w+)?m[ıiuü]yor|{st}\w*(?:\s+\w+)?m[ae]d[ıi]", t):
             return True
     return False
+
+
+# ──────────────────────────────────────────────
+# Açılış cevabı ("şikâyetleriniz neler?") — güvenli çıkarım
+# ──────────────────────────────────────────────
+# Görüşme açık bir soruyla başlar; kullanıcı belirtilerinin yanında yaşını, sigarasını, ailesini de anlatabilir.
+# Bu cevap karışık olduğu için bir alan YALNIZ cümle gerçekten ondan söz ediyorsa kabul edilir; geri kalan her şey
+# bilinmiyor kalır ve tek tek sorulur. Yanlış kayıt, bir soruyu yeniden sormaktan pahalıdır:
+#   "iki yıldır öksürüyorum"                → sigara süresi DEĞİL
+#   "erkek kardeşim kanserden öldü"         → cinsiyet DEĞİL; kanser türü belirsiz → aile öyküsü sorulur
+#   "göğsümde ağrı var"                     → Ağrı ili DEĞİL
+_CLAUSE_SPLIT = r"[.;,!?]|\bve\b|\bama\b|\bfakat\b|\bancak\b|\bayrıca\b"
+_SMOKE_WORDS = ("sigara", "tütün", "paket", "tiryaki")
+_FIRST_DEGREE = r"(?:anne|baba|kardeş|abim|abimi|ağabey|abla|oğlum|kızım)"
+_NEG_CLAUSE = r"\b(?:yok|yoktur|değil|olmadı|olmamış|bulunmuyor|koymadı|konmadı|çalışmadım)\b"
+_WORK = r"(?:çalış|işçi|usta|emekli|yaptım|yapıyorum)"
+_OCCUPATIONS = ["asbest", "inşaat", "yıkım", "tersane", "gemi söküm", "yalıtım", "izolasyon", "maden",
+                "fren balata", "oto tamir", "araba tamir", "çimento", "eternit"]
+_SELF_GENDER = [
+    (r"\b(?:erkeğim|erkeyim|erkekim|bayım)\b", 1), (r"\b(?:kadınım|bayanım)\b", 0),
+    (r"\d{2,3}\s*yaş\w*\s*,?\s*(?:bir\s+)?(erkek|kadın|bayan)\b(?!\s+(?:kardeş|çocu|arkadaş|evla|akraba))", None),
+]
+
+
+def extract_open_answer(text: str, mode: str = None) -> dict:
+    """Açılış cevabından güvenle alınabilen alanlar: belirtiler (1; açıkça inkâr edilmişse 0), kesin yaş,
+    cinsiyet, sigara durumu ve dozu, ailede akciğer kanseri, mesleki maruziyet, KOAH, yaşanan il."""
+    from model.screening import normalize_tr_numbers, parse_pack_years
+    from stt.whisper_stt import post_process_medical_terms
+    mode = mode or NLP_MODE
+    out = {}
+    if not (text or "").strip():
+        return out
+    t = normalize_tr_numbers(_norm_tr(text))
+    clauses = [c.strip() for c in re.split(_CLAUSE_SPLIT, t) if c.strip()]
+    base = extract_symptoms(post_process_medical_terms(text), mode=mode)
+
+    # Belirtiler: 1 → kaydedilir; 0 yalnız belirti cümlede anılıp inkâr edilmişse ("öksürüğüm yok")
+    for var in SYMPTOM_VARIABLES:
+        v = base.get(var)
+        if mode != "llm" and v == 1 and symptom_negated(var, text):
+            out[var] = 0
+        elif v == 1 or (v == 0 and mode == "llm" and symptom_mentioned(var, text)):
+            out[var] = v
+
+    # Yaş: yalnız "yaş" kelimesiyle birlikte
+    for pattern, _ in AGE_PATTERNS:
+        m = re.search(pattern, t)
+        if m and 18 <= int(m.group(1)) <= 110:
+            out["_age_exact"] = int(m.group(1))
+            out["AGE"] = _age_to_group(out["_age_exact"])
+            break
+
+    # Cinsiyet: yalnız kişinin kendisi için söylediği biçimler
+    for pattern, value in _SELF_GENDER:
+        m = re.search(pattern, t)
+        if m:
+            out["GENDER"] = value if value is not None else (1 if m.group(1) == "erkek" else 0)
+            break
+
+    # Sigara: yalnız sigaradan söz eden yan cümleler (süre/miktar başka bir yan cümleden alınmaz)
+    smoke = [c for c in clauses if any(w in c for w in _SMOKE_WORDS)]
+    if smoke:
+        st = " , ".join(smoke)
+        kw = extract_keywords(st)
+        if "SMOKING" in kw:
+            out["SMOKING"] = kw["SMOKING"]
+        for k, v in parse_pack_years(st).items():
+            if v is not None:
+                out[k] = v
+        quit_signal = any(w in st for w in ["bıraktım", "bırakalı", "bıraktı", "bırakmış", "eski içici"])
+        never = any(w in st for w in ["içmedim", "içmemiş", "kullanmadım", "kullanmıyorum", "içmiyorum", "içmem",
+                                      "kullanmam", "hiç içme", "hiç kullan"])
+        if never and not quit_signal and "_cigs_per_day" not in out:
+            out["SMOKING"], out["_pack_years"] = 0, 0
+
+    for c in clauses:
+        neg = bool(re.search(_NEG_CLAUSE, c))
+        # Ailede AKCİĞER kanseri: birinci derece akraba + "akciğer" + "kanser" aynı yan cümlede
+        if "kanser" in c and "akciğer" in c:
+            if re.search(_FIRST_DEGREE, c) and not neg:
+                out["FAMILY_HISTORY"] = 1
+            elif neg and re.search(r"aile|akraba|" + _FIRST_DEGREE, c):
+                out["FAMILY_HISTORY"] = 0
+        # Meslek: riskli iş kolu + çalışma ifadesi
+        if any(o in c for o in _OCCUPATIONS) and re.search(_WORK, c) and not neg:
+            out["ASBESTOS"] = 1
+        # KOAH / amfizem / kronik bronşit
+        if re.search(r"\bkoah|amfizem|kronik bronşit", c):
+            out["COPD"] = 0 if neg else 1
+
+    # İl: yalnız "…'de yaşıyorum / oturuyorum" kalıbıyla
+    table_path = KNOWLEDGE_BASE_DIR / "tr_il_pm25.json"
+    if table_path.exists():
+        with open(table_path, encoding="utf-8") as f:
+            provinces = json.load(f).get("provinces", {})
+        for il in provinces:
+            pat = (r"\b" + re.escape(_norm_tr(il)) + r"(?:['’]?(?:d[ea]|t[ea])\w*|\s+ilinde|\s+şehrinde)\s+(?:\w+\s+){0,2}"
+                   r"(?:yaşı|otur|ikamet)")
+            if re.search(pat, t):
+                air = resolve_air_pollution(il)
+                if "AIR_POLLUTION" in air:
+                    out["AIR_POLLUTION"], out["_province"] = air["AIR_POLLUTION"], air["province"]
+                break
+    return out
+

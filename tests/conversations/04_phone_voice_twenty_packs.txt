@@ -2,7 +2,11 @@
 # oturum: 04_phone_voice_twenty_packs  ·  model: v3  ·  nlp: keyword  ·  kanal: test-fixture
 # English note: recorded conversation in Turkish, the language of the app; format and keys in README.md.
 # 15 Kasım 2026 ikinci telefon denemesi (iPhone/Chrome, sesli, özgün kayıt llm modu). Özgün kayıtta: STT 'yarım paket'i 'yirmi paket' duydu ve sorgulanmadı; anılmayan 4 belirti (kan tükürme dahil) sorulmadan 'yok' kaydedildi; 41 yaş '55–59' grubuna yazıldı. Bu kayıt düzeltilmiş akıştır (keyword modunda oynatılır).
-agent: Merhaba. Sağlıklı bir risk analizi yapabilmem için öncelikle yaşınızı ve cinsiyetinizi belirtir misiniz?
+agent: Merhaba, ben Praevidio. Akciğer sağlığınızla ilgili birkaç soru soracağım. Önce sizi dinleyeyim: son haftalarda sizi rahatsız eden şikâyetleriniz neler? Örneğin öksürük, nefes darlığı, göğüs ağrısı ya da halsizlik. Yoksa 'şikâyetim yok' diyebilirsiniz.
+user: öksürüyorum, biraz nefes darlığı var. normalin üstünde bir halsizlik de yaşıyorum.
+>> özgün kayıtta buradan doğrudan aile öyküsüne geçildi; anılmayan 4 belirti (onaydan sonra) tek tek sorulmalı
+agent: Şikâyetlerinizi not ettim: öksürük, nefes darlığı, halsizlik.
+agent: Şimdi sizi biraz tanıyayım. Yaşınızı ve cinsiyetinizi belirtir misiniz?
 user: kırk bir yaşındayım, erkeğim.
 agent: Sigara kullanıyor musunuz? Kullanıyorsanız ya da bıraktıysanız, günde kaç adet ve kaç yıl içtiğinizi de söyler misiniz?
 user: günde yirmi paket, beş yıl.
@@ -11,10 +15,6 @@ agent: Günde 20 paket olarak anladım; bu çok yüksek görünüyor. Günde ka�
 user: günde on tane içiyorum, yarım paket.
 agent: Şunları not ettim: 41 yaşındasınız, erkeksiniz, 5 yıldır günde 10 adet sigara içiyorsunuz. Doğru mu?
 user: evet
-agent: Teşekkürler. Son haftalarda sizi rahatsız eden şikâyetleriniz neler? Örneğin öksürük, nefes darlığı, göğüs ağrısı, halsizlik gibi; yoksa 'şikâyetim yok' diyebilirsiniz.
-user: öksürüyorum, biraz nefes darlığı var. normalin üstünde bir halsizlik de yaşıyorum.
->> özgün kayıtta buradan doğrudan aile öyküsüne geçildi; anılmayan 4 belirti tek tek sorulmalı
-agent: Şunları not ettim: öksürük, nefes darlığı, halsizlik.
 agent: Şimdi birkaç belirtiyi tek tek soracağım. Lütfen 'evet', 'hayır' ya da 'bilmiyorum' şeklinde yanıtlayın.
 agent: Göğüs ağrınız var mı?
 user: hayır

@@ -15,12 +15,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from api import server  # noqa: E402
 
-# Ajanın sorduğu sırayla kullanıcı cevapları (CLI testindeki 62 yaş aktif içici senaryosu)
+# Ajanın sorduğu sırayla kullanıcı cevapları (62 yaş aktif içici senaryosu). Görüşme açık şikâyet sorusuyla başlar.
 ANSWERS = [
+    "sürekli öksürüyorum ve nefes darlığım var",   # açılış: açık uçlu şikâyet
     "62 yaşındayım erkeğim",                       # yaş + cinsiyet
     "günde bir paket 30 yıldır içiyorum",          # sigara
     "evet",                                        # demografi onayı
-    "sürekli öksürüyorum ve nefes darlığım var",   # açık uçlu şikâyet
     "hayır",                                       # göğüs ağrısı
     "bilmiyorum",                                  # hırıltı → atlanır
     "evet",                                        # halsizlik
@@ -49,7 +49,7 @@ def _run_conversation(client, answers, model="v3"):
     out = r.json()
     sid = out["session_id"]
     assert out["status"] == "awaiting_input"
-    assert "yaşınızı" in out["messages"][0]["text"]
+    assert "şikâyetleriniz" in out["messages"][0]["text"] and out["options"] == ["Şikâyetim yok"]
     turns = 0
     for a in answers:
         if out["status"] != "awaiting_input":
@@ -118,7 +118,7 @@ def test_audio_turn_uses_hint(client, monkeypatch):
     def fake_transcribe(path, language="tr", prompt=""):
         seen["prompt"] = prompt
         seen["exists"] = Path(path).exists()
-        return {"text": "62 yaşındayım erkeğim"}
+        return {"text": "62 yaşındayım erkeğim"}       # açılış cevabında yaş ve cinsiyet de söylenebilir
 
     monkeypatch.setattr(stt, "transcribe_audio", fake_transcribe)
     r = client.post("/sessions", json={"nlp_mode": "keyword", "tts": True})
@@ -129,8 +129,8 @@ def test_audio_turn_uses_hint(client, monkeypatch):
     assert r.status_code == 200, r.text
     j = r.json()
     assert j["heard"] == "62 yaşındayım erkeğim"
-    assert seen["exists"] and "yaşını" in seen["prompt"]       # ajanın STT ipucu iletildi
-    assert "Sigara" in j["messages"][0]["text"]                 # sonraki soru
+    assert seen["exists"] and "şikâyetlerini" in seen["prompt"]  # ajanın STT ipucu iletildi
+    assert "Sigara" in j["messages"][0]["text"]                 # yaş ve cinsiyet alındı → sıradaki eksik soru
 
 
 def test_pwa_is_served(client):
@@ -155,6 +155,12 @@ def test_side_question_is_answered_then_question_repeated(client):
     """Kullanıcının bildirdiği durum: onay sorusunda '5 paket-yıl ne demek?' → açıkla, sonra tekrar sor."""
     r = client.post("/sessions", json={"nlp_mode": "keyword"})
     sid = r.json()["session_id"]
+    opening = r.json()["messages"][-1]["text"]
+    assert "şikâyet" in opening and not opening.endswith("?")
+    out = client.post(f"/sessions/{sid}/turn", json={"text": "KOAH ne demek?"}).json()
+    assert "solunum fonksiyon" in out["messages"][0]["text"]
+    assert out["messages"][-1]["text"] == opening            # soru işaretsiz istem de doğru tekrarlanır
+    client.post(f"/sessions/{sid}/turn", json={"text": "şikâyetim yok"})
     client.post(f"/sessions/{sid}/turn", json={"text": "45 yaşındayım erkeğim"})
     out = client.post(f"/sessions/{sid}/turn", json={"text": "günde 10 tane, yaklaşık 10 yıldır içiyorum"}).json()
     confirm = out["messages"][-1]["text"]
@@ -169,12 +175,6 @@ def test_side_question_is_answered_then_question_repeated(client):
     out = client.post(f"/sessions/{sid}/turn", json={"text": "neden soruyorsunuz?"}).json()
     assert "teyit" in out["messages"][0]["text"] and out["messages"][-1]["text"] == confirm
     out = client.post(f"/sessions/{sid}/turn", json={"text": "evet"}).json()           # akış devam eder
-    complaint = out["messages"][-1]["text"]
-    assert "şikâyet" in complaint and not complaint.endswith("?")
-    out = client.post(f"/sessions/{sid}/turn", json={"text": "KOAH ne demek?"}).json()
-    assert "solunum fonksiyon" in out["messages"][0]["text"]
-    assert out["messages"][-1]["text"] == complaint          # soru işaretsiz istem de doğru tekrarlanır
-    out = client.post(f"/sessions/{sid}/turn", json={"text": "şikâyetim yok"}).json()
     assert "tek tek" in out["messages"][0]["text"]
     out = client.post(f"/sessions/{sid}/turn", json={"text": "o ne demek?"}).json()      # "geçmeyen öksürük"
     assert "üç hafta" in out["messages"][0]["text"]
@@ -187,7 +187,7 @@ def test_transcript_saved_downloadable_and_replayable(client, monkeypatch):
     import stt.whisper_stt as stt
     from conversation.transcript import parse
     from conversation.replay import replay
-    monkeypatch.setattr(stt, "transcribe_audio", lambda path, language="tr", prompt="": {"text": "62 yaşındayım erkeğim"})
+    monkeypatch.setattr(stt, "transcribe_audio", lambda path, language="tr", prompt="": {"text": ANSWERS[0]})
     r = client.post("/sessions", json={"nlp_mode": "keyword", "client": "pwa-voice"}).json()
     sid = r["session_id"]
     client.post(f"/sessions/{sid}/turn-audio", files={"file": ("c.m4a", b"\x00" * 2048, "audio/mp4")})
@@ -198,7 +198,7 @@ def test_transcript_saved_downloadable_and_replayable(client, monkeypatch):
     assert t.status_code == 200 and "attachment" in t.headers["content-disposition"]
     txt = t.text
     assert txt.startswith("# Praevidio konuşma kaydı") and "kanal: pwa-voice" in txt
-    assert "# ses → STT\nuser: 62 yaşındayım erkeğim" in txt          # sesli cevap işaretli
+    assert "# ses → STT\nuser: " + ANSWERS[0] in txt                  # sesli cevap işaretli
     assert "# --- sonuç ---" in txt and '"_pack_years": 30' in txt
     rec = parse(txt)
     assert [x["text"] for x in rec["turns"] if x["role"] == "user"] == ANSWERS
@@ -215,14 +215,18 @@ def test_transcript_saved_downloadable_and_replayable(client, monkeypatch):
 def test_age_understood_in_short_forms(client, answer):
     """15 Kas 2026 telefon denemesi: '45 yaş erkek' anlaşılmıyor, yaş üç kez soruluyordu."""
     sid = client.post("/sessions", json={"nlp_mode": "keyword"}).json()["session_id"]
+    out = client.post(f"/sessions/{sid}/turn", json={"text": "şikâyetim yok"}).json()
+    assert "Yaşınızı ve cinsiyetinizi" in out["messages"][-1]["text"] and out["options"] == []
     out = client.post(f"/sessions/{sid}/turn", json={"text": answer}).json()
     assert "Sigara kullanıyor musunuz" in out["messages"][-1]["text"], out["messages"]
+    assert out["options"] == ["İçiyorum", "Bıraktım", "Hiç içmedim"]
     ev = client.get(f"/sessions/{sid}").json()["evidence"]
     assert ev["_age_exact"] == 45 and ev["AGE"] == 0 and ev["GENDER"] == 1
 
 
 def test_bare_number_is_age_only_for_the_age_question(client):
     sid = client.post("/sessions", json={"nlp_mode": "keyword"}).json()["session_id"]
+    client.post(f"/sessions/{sid}/turn", json={"text": "şikâyetim yok"})
     out = client.post(f"/sessions/{sid}/turn", json={"text": "erkeğim"}).json()
     assert "Yaşınızı tam alamadım" in out["messages"][-1]["text"] and "'45'" in out["messages"][-1]["text"]
     out = client.post(f"/sessions/{sid}/turn", json={"text": "45"}).json()
@@ -241,6 +245,7 @@ def test_bare_number_is_age_only_for_the_age_question(client):
 ])
 def test_confirmation_repeats_what_user_said(client, smoke, expected):
     sid = client.post("/sessions", json={"nlp_mode": "keyword"}).json()["session_id"]
+    client.post(f"/sessions/{sid}/turn", json={"text": "şikâyetim yok"})
     client.post(f"/sessions/{sid}/turn", json={"text": "45 yaşında erkeğim"})
     out = client.post(f"/sessions/{sid}/turn", json={"text": smoke}).json()
     confirm = out["messages"][-1]["text"]
@@ -298,13 +303,14 @@ def test_llm_mode_asks_unmentioned_symptoms_and_fixes_age_group(client, fake_llm
     41 yaş '55–59' grubuna yazıldı, 'yirmi paket' sorgulanmadı."""
     sid = client.post("/sessions", json={"nlp_mode": "llm"}).json()["session_id"]
     turn = lambda t: client.post(f"/sessions/{sid}/turn", json={"text": t}).json()
+    out = turn("öksürüyorum, biraz nefes darlığı var. normalin üstünde bir halsizlik de yaşıyorum.")
+    assert "öksürük, nefes darlığı, halsizlik" in out["messages"][0]["text"]
     turn("kırk bir yaşındayım, erkeğim.")
     out = turn("günde yirmi paket, beş yıl.")
     assert "Günde 20 paket olarak anladım; bu çok yüksek görünüyor" in out["messages"][-1]["text"]
     out = turn("yarım paket")
     assert "5 yıldır günde 10 adet sigara içiyorsunuz" in out["messages"][-1]["text"]
-    turn("evet")
-    out = turn("öksürüyorum, biraz nefes darlığı var. normalin üstünde bir halsizlik de yaşıyorum.")
+    out = turn("evet")
     asked = [out["messages"][-1]["text"]]
     assert "Göğüs ağrınız var mı?" in asked[0], out["messages"]         # sorulmayan belirtiler tek tek sorulur
     for _ in range(3):
@@ -318,10 +324,11 @@ def test_llm_mode_asks_unmentioned_symptoms_and_fixes_age_group(client, fake_llm
 def test_llm_mode_accepts_explicit_denial_of_a_mentioned_symptom(client, fake_llm):
     sid = client.post("/sessions", json={"nlp_mode": "llm"}).json()["session_id"]
     turn = lambda t: client.post(f"/sessions/{sid}/turn", json={"text": t}).json()
-    turn("50 yaşında kadınım"); turn("hiç içmedim"); turn("evet")
-    out = turn("nefes darlığım var ama öksürüğüm yok")
+    turn("nefes darlığım var ama öksürüğüm yok")
+    turn("50 yaşında kadınım"); turn("hiç içmedim")
+    out = turn("evet")
     ev = client.get(f"/sessions/{sid}").json()["evidence"]
-    assert ev["SHORTNESS_OF_BREATH"] == 1
+    assert ev["SHORTNESS_OF_BREATH"] == 1 and ev["COUGHING"] == 0
     assert "Göğüs ağrınız var mı?" in out["messages"][-1]["text"]       # öksürük tekrar sorulmadı, sıradaki soruldu
 
 
@@ -332,14 +339,14 @@ def test_llm_mode_accepts_explicit_denial_of_a_mentioned_symptom(client, fake_ll
 def test_correction_in_same_sentence_and_reconfirmation(client, no_answer, follow_up, expected):
     sid = client.post("/sessions", json={"nlp_mode": "keyword"}).json()["session_id"]
     turn = lambda t: client.post(f"/sessions/{sid}/turn", json={"text": t}).json()
-    turn("45 yaşında erkeğim"); turn("günde 2 paket 5 yıl")
+    turn("şikâyetim yok"); turn("45 yaşında erkeğim"); turn("günde 2 paket 5 yıl")
     out = turn(no_answer)
     if follow_up:
         assert out["messages"][-1]["text"] == "Peki, hangisi yanlıştı? Doğrusunu söyler misiniz?"
         out = turn(follow_up)
     assert out["messages"][-1]["text"] == expected
     out = turn("evet")
-    assert "şikâyet" in out["messages"][-1]["text"]
+    assert "tek tek" in out["messages"][0]["text"] and "öksürük" in out["messages"][-1]["text"]
 
 
 def test_stt_text_keeps_turkish_i(monkeypatch):
@@ -368,8 +375,9 @@ def test_symptom_mention_and_negation(text, var, mentioned, negated):
 def test_keyword_mode_open_question_understands_denial(client):
     sid = client.post("/sessions", json={"nlp_mode": "keyword"}).json()["session_id"]
     turn = lambda t: client.post(f"/sessions/{sid}/turn", json={"text": t}).json()
-    turn("50 yaşında kadınım"); turn("hiç içmedim"); turn("evet")
-    out = turn("öksürüğüm var ama nefes darlığım yok")
+    turn("öksürüğüm var ama nefes darlığım yok")
+    turn("50 yaşında kadınım"); turn("hiç içmedim")
+    out = turn("evet")
     ev = client.get(f"/sessions/{sid}").json()["evidence"]
     assert ev["COUGHING"] == 1 and ev["SHORTNESS_OF_BREATH"] == 0
     assert "Göğüs ağrınız var mı?" in out["messages"][-1]["text"]

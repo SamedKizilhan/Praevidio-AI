@@ -91,11 +91,9 @@ function playNext() {
 }
 function stopAudio() { S.audioQueue = []; const p = $("player"); p.pause(); p.onended = null; S.playing = false; }
 
-function renderChips(hint) {
+function renderChips(options) {
   const box = $("chips"); box.innerHTML = "";
-  const opts = [];
-  if (/evet/i.test(hint)) opts.push("Evet", "Hayır", "Bilmiyorum");
-  if (/şikâyeti yok|şikayeti yok/i.test(hint)) opts.push("Şikâyetim yok");
+  const opts = (options || []).slice();          // sunucu her soru için hazır cevapları gönderir (iki modda da aynı)
   opts.push("Bu ne demek?");                     // ara soru: ajan açıklar, sonra soruyu tekrar sorar
   for (const o of opts) {
     const b = document.createElement("button");
@@ -112,7 +110,7 @@ async function handleTurn(data) {
   if (data.heard !== undefined && data.heard !== null) addMessage("user", data.heard || "(anlaşılamadı)");
   const urls = [];
   for (const m of data.messages || []) { addMessage("agent", m.text, m.audio_url); urls.push(m.audio_url); }
-  renderChips(S.hint);
+  renderChips(data.status === "awaiting_input" ? data.options : []);
   setBusy(false);
 
   if (data.status === "finished") {
