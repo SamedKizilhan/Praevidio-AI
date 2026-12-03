@@ -522,13 +522,21 @@ def extract_open_answer(text: str, mode: str = None) -> dict:
     clauses = [c.strip() for c in re.split(_CLAUSE_SPLIT, t) if c.strip()]
     base = extract_symptoms(post_process_medical_terms(text), mode=mode)
 
-    # Belirtiler: 1 → kaydedilir; 0 yalnız belirti cümlede anılıp inkâr edilmişse ("öksürüğüm yok")
+    # Belirtiler: 1 → kaydedilir; 0 yalnız belirti cümlede açıkça inkâr edilmişse ("öksürüğüm yok").
+    # llm modunda dil modelinin kararı tek başına yetmez (3 Ara 2026, telefon: "nefes alırken hırıltı oluyor"
+    # cevabından nefes darlığı da çıkarıldı ve o soru hiç sorulmadı). Model "var" dediyse kural tabanlı okuma da
+    # aynı belirtiyi bulmalı; "yok" dediyse cümlede açık bir inkâr olmalı. İkisi uyuşmazsa belirti kaydedilmez,
+    # sırası gelince kullanıcıya sorulur.
+    kw = extract_keywords(post_process_medical_terms(text)) if mode == "llm" else base
     for var in SYMPTOM_VARIABLES:
         v = base.get(var)
-        if mode != "llm" and v == 1 and symptom_negated(var, text):
+        if mode != "llm":
+            if v == 1:
+                out[var] = 0 if symptom_negated(var, text) else 1
+        elif v == 1 and kw.get(var) == 1 and not symptom_negated(var, text):
+            out[var] = 1
+        elif v == 0 and symptom_negated(var, text):
             out[var] = 0
-        elif v == 1 or (v == 0 and mode == "llm" and symptom_mentioned(var, text)):
-            out[var] = v
 
     # Yaş: yalnız "yaş" kelimesiyle birlikte
     for pattern, _ in AGE_PATTERNS:

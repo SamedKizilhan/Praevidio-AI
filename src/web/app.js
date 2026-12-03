@@ -120,6 +120,13 @@ function stopAudio() {
   S.audioQueue = []; const p = $("player"); p.pause(); p.onended = null; S.playing = false;
   if (document.body.dataset.voice === "speaking") voice("idle");
 }
+// Oynatıcıyı boşalt: durdurulan ses oynatıcıda kalırsa bir sonraki play() onu KALDIĞI YERDEN sürdürür
+// (3 Ara 2026: "Yeni değerlendirme"den sonra yazılı görüşme başlatılınca önceki sonucun özeti okunmaya devam etti).
+function resetPlayer() { stopAudio(); const p = $("player"); p.onerror = null; p.removeAttribute("src"); p.load(); }
+// iOS, kullanıcı dokunuşuyla bir kez çalmış oynatıcıya sonradan kendiliğinden çalma izni verir: dokunuş anında
+// kısa bir sessizlik çalınır (önceki oturumdan kalan ses değil).
+const SILENCE = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+function unlockPlayer() { const p = $("player"); p.onended = null; p.onerror = null; p.src = SILENCE; p.play().catch(() => {}); }
 
 function renderChips(options) {
   const box = $("chips"); box.innerHTML = "";
@@ -145,6 +152,7 @@ async function handleTurn(data) {
   setBusy(false); voice("idle");
 
   if (data.status === "finished") {
+    cancelRecording(); releaseMic();                 // görüşme bitti: mikrofon kapatılır (telefondaki gösterge söner)
     S.result = data.result;
     renderResult(data.result);
     enqueueAudio(urls.slice(-1)).then(() => {});     // sonuç özetini oku (yalnız sesli modda)
@@ -166,7 +174,8 @@ async function handleTurn(data) {
 }
 
 async function startSession(mode) {
-  if (mode === "voice") primeAudio();             // dokunuş anında (await'ten ÖNCE) ses ölçümünü aç
+  resetPlayer();                                  // önceki oturumdan ses kalmasın
+  if (mode === "voice") { primeAudio(); unlockPlayer(); }   // dokunuş anında (await'ten ÖNCE) ses ölçümünü ve oynatıcıyı aç
   if (mode === "voice") {                         // mikrofon iznini başta, kullanıcı dokunuşuyla iste
     if (!micSupported()) {
       toast("Bu bağlantıda mikrofon kullanılamıyor (https gerekir). Yazılı görüşmeyle devam ediyoruz.", 6000);
@@ -178,7 +187,6 @@ async function startSession(mode) {
   }
   setMode(mode);
   for (const id of ["btn-start-voice", "btn-start-text"]) $(id).disabled = true;
-  $("player").play().catch(() => {});             // iOS: oynatıcıyı kullanıcı dokunuşuyla "aç"
   try {
     const body = { model: CFG.model, tts: true, client: "pwa-" + mode };
     if (CFG.nlp) body.nlp_mode = CFG.nlp;
@@ -358,13 +366,16 @@ function renderResult(r) {
   const urgent = r.urgent_assessment ?? (r.alarm && r.alarm.level === "urgent");
   const reasons = (r.urgent_reasons_plain_tr && r.urgent_reasons_plain_tr.length) ? r.urgent_reasons_plain_tr
     : (r.urgent_reasons_tr && r.urgent_reasons_tr.length) ? r.urgent_reasons_tr : ((r.alarm && r.alarm.reasons_tr) || []);
-  $("action").classList.toggle("urgent", !!urgent);
-  $("action-title").textContent = urgent ? "Kısa sürede bir hekime başvurun" : "Önerimiz";
+  // Belirti bildirilmiş ama kısa sürede hekim gerekmiyor: öneri yine en üstte ve belirgin (amber), sessiz bir not değil
+  const advise = !urgent && r.symptom_level === "low" && !!r.symptom_message_tr;
+  $("action").classList.toggle("urgent", !!urgent); $("action").classList.toggle("advise", advise);
+  $("action-title").textContent = urgent ? "Kısa sürede bir hekime başvurun"
+    : advise ? "Belirtileriniz sürüyorsa aile hekiminize görünün" : "Önerimiz";
   const list = $("alarm-reasons"); list.replaceChildren();
   if (urgent) for (const x of reasons) { const li = document.createElement("li"); li.textContent = x; list.appendChild(li); }
   // "tanı koymaz" uyarısı sayfanın altında zaten duruyor → öneri metninde tekrar etme
   $("recommendation").textContent = (r.recommendation_tr || "").replace(" Bu bir tarama aracıdır, tanı koymaz.", "");
-  setText("symptom-note", (!urgent && r.symptom_level === "low" && r.symptom_message_tr) ? r.symptom_message_tr : "");
+  setText("symptom-note", advise ? r.symptom_message_tr : "");
 
   // 2) 6 yıllık risk: sayı + bant; küçük yüzde önemsiz görünmesin diye aynı paydada "siz / yaşıtınız" çubukları
   $("risk6y").textContent = pct(r.risk_6y_factors ?? r.risk_score);
@@ -425,7 +436,7 @@ async function endSession() {                    // üstteki "Bitir" düğmesi
 }
 
 function restart() {
-  cancelRecording(); stopAudio(); releaseMic();
+  cancelRecording(); resetPlayer(); releaseMic();
   Object.assign(S, { sid: null, status: null, hint: "", result: null, recording: false });
   $("messages").innerHTML = ""; $("chips").innerHTML = ""; setProgress(0);
   show("welcome");
@@ -436,7 +447,7 @@ $("btn-start-voice").onclick = () => startSession("voice");
 $("btn-start-text").onclick = () => startSession("text");
 $("btn-mode").onclick = async () => {
   if (S.mode === "voice") { cancelRecording(); stopAudio(); setMode("text"); $("input-text").focus(); return; }
-  primeAudio();
+  primeAudio(); stopAudio(); unlockPlayer();
   if (!micSupported()) { toast("Bu bağlantıda mikrofon kullanılamıyor (https gerekir).", 5000); return; }
   try { await ensureStream(); } catch { toast("Mikrofon izni verilmedi."); return; }
   setMode("voice");

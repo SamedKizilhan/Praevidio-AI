@@ -359,3 +359,65 @@ def test_interface_ids_used_by_the_script_exist_in_the_page():
     icons = set(re.findall(r'icon\("([a-z]+)"\)', script)) | {"keyboard", "mic"}
     assert all(f'id="i-{i}"' in page for i in icons)
     assert not re.search(r"[\U0001F300-\U0001FAFF☀-➿]", page + script)    # one icon set, no emoji
+
+
+# ───────── phone trial of 3 December 2026, 23:19 (voice, llm mode) ─────────
+PHONE_OPENING = "biraz nefes alırken hırıltı oluyor, bir de fazla öksürüyorum. son zamanlarda halsizliğim var."
+
+
+@pytest.fixture
+def llm_that_reads_too_much(monkeypatch):
+    """A language model that turns "nefes alırken hırıltı" into shortness of breath as well, and answers 0 for
+    every symptom it does not find (so a symptom that was only touched on comes back as "absent")."""
+    import json
+    from types import SimpleNamespace as NS
+
+    import nlp.symptom_extractor as se
+    import openai
+
+    class Fake:
+        def __init__(self, *a, **k):
+            self.chat = self.completions = self
+
+        def create(self, model=None, messages=None, **k):
+            text = messages[-1]["content"].rsplit('Patient statement: "', 1)[-1].rstrip().rstrip('"')
+            kw = se.extract_keywords(text)
+            out = {v: (0 if se.symptom_negated(v, text) else kw.get(v, 0)) for v in se.SYMPTOM_VARIABLES}
+            if "nefes al" in text and "hırıltı" in text:
+                out["SHORTNESS_OF_BREATH"] = 1
+            out.update(GENDER=kw.get("GENDER"), AGE_EXACT=kw.get("_age_exact"), SMOKING=kw.get("SMOKING"),
+                       CIGARETTES_PER_DAY=kw.get("_cigs_per_day"), YEARS_SMOKED=kw.get("_years_smoked"))
+            return NS(choices=[NS(message=NS(content=json.dumps(out)))])
+
+    monkeypatch.setattr(openai, "OpenAI", Fake)
+    monkeypatch.setattr(se, "OPENAI_API_KEY", "test-key")
+
+
+def test_llm_alone_cannot_add_a_symptom_at_the_opening(client, llm_that_reads_too_much):
+    assert extract_open_answer(PHONE_OPENING, "llm") == {"COUGHING": 1, "WHEEZING": 1, "FATIGUE": 1}
+    sid, turn = _start(client, mode="llm", opening=None)
+    out = turn(PHONE_OPENING)
+    assert out["messages"][0]["text"] == "Şikâyetlerinizi not ettim: öksürük, hırıltı, halsizlik."
+    turn("otuz beş yaşındayım, erkek."); turn("on beş yıldır içiyorum, günde bir paket.")
+    out = turn("evet")
+    assert out["messages"][-1]["text"] == "Nefes darlığı yaşıyor musunuz?"       # asked, not assumed
+    assert "SHORTNESS_OF_BREATH" not in client.get(f"/sessions/{sid}").json()["evidence"]
+
+
+def test_llm_zero_needs_an_explicit_denial_at_the_opening(llm_that_reads_too_much):
+    # "nefes" is in the sentence, but the user did not say that he has no shortness of breath
+    assert "SHORTNESS_OF_BREATH" not in extract_open_answer("nefes alırken öksürüyorum", "llm")
+    assert extract_open_answer("öksürüyorum ama nefes darlığım yok", "llm") == {"COUGHING": 1, "SHORTNESS_OF_BREATH": 0}
+
+
+def test_client_releases_the_microphone_and_clears_old_audio():
+    """The result summary kept playing into the next session, and the microphone stayed on after the result."""
+    import re
+    script = (ROOT / "src" / "web" / "app.js").read_text(encoding="utf-8")
+    finished = script.split('if (data.status === "finished") {', 1)[1].split("return;", 1)[0]
+    assert "releaseMic()" in finished and "cancelRecording()" in finished
+    restart = script.split("function restart() {", 1)[1].split("\n}", 1)[0]
+    assert "resetPlayer()" in restart and "releaseMic()" in restart
+    start = script.split("async function startSession(mode) {", 1)[1].split("\n}", 1)[0]
+    assert "resetPlayer()" in start
+    assert not re.search(r'\$\("player"\)\.play\(\)', script)        # never "play whatever is still loaded"

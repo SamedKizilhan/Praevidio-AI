@@ -11,7 +11,7 @@
   --bg: #f2f6f6; --surface: #ffffff; --text: #14252a; --muted: #55666b; --line: #dbe4e5;
   --brand: #0e6b6b; --brand-strong: #0a5252; --brand-soft: #e2f0ef; --brand-ink: #ffffff;
   --agent: #e7f0f0; --user: #0e6b6b; --user-ink: #ffffff;
-  --amber: #b45f06; --amber-soft: #fdf1e1;
+  --amber: #b45f06; --amber-soft: #fdf1e1; --amber-line: #efcf9f;
   --red: #b3261e; --red-soft: #fdecea; --red-line: #f1b9b5;
   --slate: #5a6b70; --ok: #2e7d4f; --on-color: #ffffff;
   --radius: 16px; --radius-sm: 12px; --shadow: 0 1px 2px rgba(16, 40, 44, .06), 0 2px 8px rgba(16, 40, 44, .05);
@@ -22,7 +22,7 @@
     --bg: #0e1618; --surface: #162225; --text: #e6eeef; --muted: #9db0b4; --line: #2a3a3e;
     --brand: #43b8b2; --brand-strong: #6fd0ca; --brand-soft: #1b3336; --brand-ink: #062022;
     --agent: #1e2f33; --user: #2b8985; --user-ink: #ffffff;
-    --amber: #f0ac45; --amber-soft: #33281a;
+    --amber: #f0ac45; --amber-soft: #33281a; --amber-line: #6b5126;
     --red: #ff8a80; --red-soft: #3a1f1d; --red-line: #6e2f2b;
     --slate: #8fa3a8; --ok: #6fcf97; --on-color: #10191b;
     --shadow: none;
@@ -140,7 +140,10 @@ body[data-voice="speaking"] .mic-status { color: var(--brand); }
 .reasons:empty { display: none; }
 .action.urgent { background: var(--red-soft); box-shadow: inset 0 0 0 1px var(--red-line); }
 .action.urgent .badge { background: var(--red); color: var(--on-color); }
-.action.urgent .ic-alert { display: block; } .action.urgent .ic-heart { display: none; }
+.action.advise { background: var(--amber-soft); box-shadow: inset 0 0 0 1px var(--amber-line); }
+.action.advise .badge { background: var(--amber); color: var(--on-color); }
+.action.urgent .ic-alert, .action.advise .ic-alert { display: block; }
+.action.urgent .ic-heart, .action.advise .ic-heart { display: none; }
 .risk-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 2px 0 6px; }
 .score-number { font-size: 46px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .band { display: inline-block; padding: 5px 12px; border-radius: 999px; font-weight: 700; font-size: 14.5px; color: var(--on-color); }
