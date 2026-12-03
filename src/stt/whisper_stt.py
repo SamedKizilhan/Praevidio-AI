@@ -136,6 +136,22 @@ def _looks_like_hallucination(text: str) -> bool:
     return any(p in t for p in HALLUCINATION_PATTERNS)
 
 
+def _words(text: str) -> list:
+    t = (text or "").replace("İ", "i").replace("I", "ı").lower().replace("̇", "")
+    return re.findall(r"[a-zçğıöşü0-9]+", t)
+
+
+def _echoes_prompt(text: str, prompt: str, window: int = 5) -> bool:
+    """Sessiz ya da çok kısa seste model, kendisine verilen bağlam ipucunu "duyduğunu" söyleyebilir
+    (3 Ara 2026: ipucundaki "on beş yıldır, on yıl önce bıraktım" kullanıcının cevabı sanılıp kaydedildi).
+    Metindeki art arda `window` kelime ipucunda aynen geçiyorsa yankı sayılır. Gerçek cevaplar ("altmış yaşında
+    erkek", "on yıl önce bıraktım") ipucuyla en fazla üç dört kelime örtüşür."""
+    w, p = _words(text), " " + " ".join(_words(prompt)) + " "
+    if len(w) < window or not p.strip():
+        return False
+    return any(" " + " ".join(w[i:i + window]) + " " in p for i in range(len(w) - window + 1))
+
+
 def transcribe_audio(audio_path: str, language: str = "tr", prompt: str = "") -> dict:
     """
     Transcribe audio file using OpenAI Whisper API.
@@ -181,7 +197,7 @@ def transcribe_audio(audio_path: str, language: str = "tr", prompt: str = "") ->
 
     raw_text = response.text
     # Halüsinasyon kalıbı (sessiz/kısa ses) → boş kabul et, ajan tekrar sorsun
-    if _looks_like_hallucination(raw_text):
+    if _looks_like_hallucination(raw_text) or _echoes_prompt(raw_text, full_prompt):
         print(f"   ⚠️  Olası halüsinasyon yok sayıldı: \"{raw_text}\"")
         return {"text": "", "raw_text": raw_text, "language": language,
                 "duration": getattr(response, "duration", None), "corrections_applied": False}

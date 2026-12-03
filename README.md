@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?style=flat&logo=fastapi&logoColor=white)
 ![pgmpy](https://img.shields.io/badge/pgmpy-Bayesian_network-orange?style=flat)
-![Tests](https://img.shields.io/badge/tests-175_passing-brightgreen?style=flat)
+![Tests](https://img.shields.io/badge/tests-230_passing-brightgreen?style=flat)
 ![License](https://img.shields.io/badge/License-AGPL_v3-blue.svg)
 
 Praevidio AI interviews a person in Turkish, by voice or text, about age, smoking, symptoms and other risk factors.
@@ -91,15 +91,15 @@ Every score of every scenario under the three versions is in
 
 ## Validation
 
-- **175 automated tests** (`tests/model`, `tests/api`, `tests/conversations`), none of which call a paid API.
+- **230 automated tests** (`tests/model`, `tests/api`, `tests/conversations`), none of which call a paid API.
 - **Clinical plausibility.** All 127 symptom combinations, on several base profiles, stay inside bounds derived
   from the positive predictive values of Hamilton et al. 2005; v3.0 broke them 270 times, v3.1 never does.
 - **External references.** The 6-year layer is checked against PLCOm2012 and Wakelee 2007, the symptom
   frequencies and their association against NHANES 2007–12 (10,203 respondents aged 40 or more without cancer).
 - **Regression.** The October model is frozen as a baseline of 43 profiles, so each later change is visible
   profile by profile ([`docs/model_v3_1_calibration_fix.md`](docs/model_v3_1_calibration_fix.md)).
-- **Recorded conversations.** Real trial conversations, including two phone sessions, are replayed against the
-  agent on every test run.
+- **Recorded conversations.** Real trial conversations, including two phone sessions and a browser voice session,
+  are replayed against the agent on every test run; each failure found in a trial became a test.
 - **Risk-factor layer on NLST** (spring evaluation, hold-out of 16,036): AUC 0.65, calibration slope 1.00,
   expected calibration error 0.002. Accuracy and F1 are not reported, because the output is a risk and not a
   class.

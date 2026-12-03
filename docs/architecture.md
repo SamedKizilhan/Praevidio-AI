@@ -88,6 +88,7 @@ is tested once.
 | `POST /sessions` | Start a conversation; returns the first question |
 | `POST /sessions/{id}/turn` | Send a typed or tapped answer |
 | `POST /sessions/{id}/turn-audio` | Send a recorded answer |
+| `POST /sessions/{id}/end` | End the conversation early (the "Bitir" button) |
 | `GET /sessions/{id}` | Session state and, when finished, the result |
 | `GET /sessions/{id}/report` | Physician report (PDF) |
 | `GET /sessions/{id}/transcript.txt` | Transcript of the conversation |
@@ -108,7 +109,8 @@ is tested once.
 5. **Result.** Spoken summary, result screen, report.
 
 At any point the user may ask a side question; the agent answers it and returns to the pending question, at most
-three times in a row.
+three times in a row. The user can end the conversation at any time with the "Bitir" button or by saying so
+("görüşmeyi bitir", "kapat"); an ended session produces no result.
 
 ## 5. From answers to a result
 
@@ -155,7 +157,8 @@ testable, and the recorded conversations in `tests/conversations/` can be replay
 framework would add an abstraction without adding capability here.
 
 **The language model translates; it does not decide.** GPT-4o-mini converts a sentence into fields and may answer
-a side question under tight constraints. It never produces a risk, a diagnosis or advice. Guards discard a symptom
+a side question under tight constraints. It never produces a risk, a diagnosis or advice, and any question in its
+answer is removed: only the state machine asks questions. Guards discard a symptom
 value when the user's sentence does not mention that symptom, and the age group is derived from the stated age and
 never taken from the model.
 

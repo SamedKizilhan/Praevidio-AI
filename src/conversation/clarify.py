@@ -37,14 +37,23 @@ _WHAT = ["ne demek", "nedir", "ne anlama", "anlamı ne", "anlamadım", "anlayama
 _QWORDS = ["ne ", "neden", "niye", "nasıl", "nedir", "neymiş"]
 
 
+# İşaretler kelime BAŞINDA aranır: "on beş senedir" içindeki "nedir" ya da "sene " içindeki "ne " ara soru
+# DEĞİLDİR (3 Ara 2026 denemesi: "senedir" diyen kullanıcının her cevabı ara soru sanılıp yutuluyordu).
+_WORD_START = r"(?<![a-zçğıöşü0-9])"
+
+
+def _has(markers, t: str) -> bool:
+    return any(re.search(_WORD_START + re.escape(m), t) for m in markers)
+
+
 def is_side_question(text: str) -> bool:
     """Kullanıcı cevap yerine soru mu sordu? (Açık işaretler; '?' yalnız soru kelimesiyle.)"""
     t = _norm(text)
     if not t:
         return False
-    if any(m in t for m in _REPEAT + _WHY + _WHAT):
+    if _has(_REPEAT + _WHY + _WHAT, t):
         return True
-    return t.endswith("?") and not re.search(r"\d", t) and any(w in t for w in _QWORDS)
+    return t.endswith("?") and not re.search(r"\d", t) and _has(_QWORDS, t)
 
 
 # ──────────────────────────────────────────────
@@ -204,28 +213,35 @@ def _llm_answer(user_text: str, question: str) -> str:
 FALLBACK = ("Bu soruyu burada yanıtlayamıyorum; değerlendirme bittikten sonra hekiminize sorabilirsiniz.")
 
 
+def _statements_only(answer: str) -> str:
+    """LLM yanıtından soru cümlelerini atar: soruları yalnız durum makinesi sorar. (3 Ara 2026: LLM 'Daha önce
+    akciğer hastalığı geçirdiniz mi?' gibi kendi sorularını uydurmuştu.)"""
+    parts = re.split(r"(?<=[.!?…])\s+", (answer or "").strip())
+    return " ".join(p for p in parts if p and "?" not in p).strip()
+
+
 def answer_side_question(user_text: str, question: str = "", evidence: dict = None,
                          nlp_mode: str = "keyword") -> str:
     """Ara soruya kısa bir yanıt döndürür. Boş metin → yalnız soruyu tekrar et."""
     t = _norm(user_text)
-    if any(m in t for m in _REPEAT) and not any(m in t for m in _WHY + _WHAT):
+    if _has(_REPEAT, t) and not _has(_WHY + _WHAT, t):
         return ""
-    if any(m in t for m in _WHY):
+    if _has(_WHY, t):
         why = _why(question)
         if why:
             return why
     hits = _glossary_hits(t)
     if hits:
         return " ".join(_explain(k, evidence or {}) for k in hits[:2])
-    if any(m in t for m in _WHAT):
+    if _has(_WHAT, t):
         qhits = _glossary_hits(_norm(question))
         if qhits:
             return _explain(qhits[0], evidence or {})
     if nlp_mode == "llm":
         try:
-            ans = _llm_answer(user_text, question)
+            ans = _statements_only(_llm_answer(user_text, question))
             if ans:
                 return ans
         except Exception as e:  # ağ/anahtar hatası → sabit yanıt
             print(f"   ⚠️  Ara soru LLM yanıtı alınamadı: {e}")
-    return _why(question) if any(m in t for m in _WHAT) and _why(question) else FALLBACK
+    return _why(question) if _has(_WHAT, t) and _why(question) else FALLBACK

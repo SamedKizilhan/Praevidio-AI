@@ -22,7 +22,7 @@ import uuid
 import queue
 from dataclasses import dataclass, field
 
-from conversation.voice_agent import Channel, ConversationAgent
+from conversation.voice_agent import Channel, ConversationAgent, ConversationEnded
 
 IDLE_TIMEOUT_S = 15 * 60       # bu kadar cevapsız kalan oturum kapanır
 TURN_TIMEOUT_S = 90            # bir turda ajanın bir sonraki soruya ulaşması için azami süre
@@ -31,6 +31,9 @@ MAX_SESSIONS = 50              # bellek koruması (MVP)
 
 class SessionExpired(Exception):
     """Kullanıcı IDLE_TIMEOUT_S boyunca cevap vermedi."""
+
+
+_END = object()                # kuyruğa konan "görüşmeyi bitir" işareti (istemcideki Bitir düğmesi)
 
 
 class QueueChannel(Channel):
@@ -63,6 +66,8 @@ class QueueChannel(Channel):
             raise SessionExpired()
         with self._cv:
             self.waiting = False
+        if text is _END:
+            raise ConversationEnded()
         return text
 
     def close(self):
@@ -76,6 +81,12 @@ class QueueChannel(Channel):
         with self._cv:
             self.waiting = False
         self._inbox.put(text)
+
+    def abort(self):
+        """Ajan bir sonraki dinlemede (ya da şu an bekliyorsa hemen) ConversationEnded ile durur."""
+        with self._cv:
+            self.waiting = False
+        self._inbox.put(_END)
 
     def wait_turn(self, timeout: float = TURN_TIMEOUT_S) -> list:
         """Ajan tekrar cevap bekleyene ya da bitene kadar bekler; biriken mesajları döndürür."""
@@ -111,6 +122,7 @@ class Session:
     last_active: float = field(default_factory=time.time)
     error: str = ""
     expired: bool = False
+    ended: bool = False                 # kullanıcı görüşmeyi yarıda bitirdi
     thread: threading.Thread = None
     transcript: list = field(default_factory=list)   # [{"role": "agent"|"user", "text": ...}]
 
@@ -120,6 +132,8 @@ class Session:
             return "error"
         if self.expired:
             return "expired"
+        if self.ended:
+            return "ended"
         if self.channel.finished:
             return "finished"
         return "awaiting_input" if self.channel.waiting else "processing"
@@ -135,7 +149,7 @@ class SessionManager:
         now = time.time()
         with self._lock:
             for sid in [s.id for s in self._sessions.values()
-                        if s.status in ("finished", "error", "expired") and now - s.last_active > 3600
+                        if s.status in ("finished", "error", "expired", "ended") and now - s.last_active > 3600
                         or now - s.last_active > IDLE_TIMEOUT_S + 60]:
                 self._sessions.pop(sid, None)
 
@@ -159,6 +173,9 @@ class SessionManager:
             except SessionExpired:
                 sess.expired = True
                 agent.transcript.note("oturum yarıda kaldı: süre aşımı (kullanıcı cevap vermedi)")
+            except ConversationEnded:
+                sess.ended = True
+                agent.transcript.note("görüşme kullanıcı tarafından sonlandırıldı")
             except Exception as e:                       # ajan hatası istemciye raporlanır
                 sess.error = f"{type(e).__name__}: {e}"
                 agent.transcript.note(f"HATA: {sess.error}")
@@ -185,6 +202,16 @@ class SessionManager:
         msgs = sess.channel.wait_turn()
         sess.transcript += [{"role": "agent", "text": m} for m in msgs]
         return msgs
+
+    def end(self, sess: Session) -> list:
+        """İstemcideki 'Bitir' düğmesi: bitmemiş oturumu sonlandırır; bitmişse dokunmaz."""
+        if sess.status in ("awaiting_input", "processing"):
+            sess.last_active = time.time()
+            sess.channel.abort()
+            msgs = sess.channel.wait_turn(timeout=10)
+            sess.transcript += [{"role": "agent", "text": m} for m in msgs]
+            return msgs
+        return []
 
     def stats(self) -> dict:
         with self._lock:

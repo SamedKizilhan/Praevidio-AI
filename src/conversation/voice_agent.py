@@ -246,26 +246,68 @@ _NO = ["hayır", "yok", "olmuyor", "değil", "yoktur", "asla", "hiç",
        "bulunmuyor", "çalışmadım"]
 
 
+_WORD_START = r"(?<![a-zçğıöşü0-9])"
+
+
+def _tr_lower(text: str) -> str:
+    return (text or "").replace("İ", "i").replace("I", "ı").lower().replace("̇", "")
+
+
+def _has_word(words, t: str) -> bool:
+    """Kelime BAŞINDA eşleşme: "böyle" içindeki "öyle" evet değildir, "geçmeyen" içindeki "geç" atlama değildir."""
+    import re
+    return any(re.search(_WORD_START + re.escape(w), t) for w in words)
+
+
 def parse_yes_no(text: str):
-    """'evet' → True, 'hayır' → False, belirsiz → None."""
-    t = text.lower().replace("̇", "")
-    yes = any(w in t for w in _YES)
-    no = any(w in t for w in _NO)
-    if yes and not no:
+    """'evet' → True, 'hayır' → False, belirsiz → None. Cümle 'evet'/'hayır' ile başlıyorsa o belirler
+    ("hayır, ben böyle bir şey demedim" → hayır)."""
+    import re
+    t = _tr_lower(text)
+    yes, no = _has_word(_YES, t), _has_word(_NO, t)
+    if yes and no:
+        lead = re.match(r"[\s\W]*(evet|hayır|yok|var)(?![a-zçğıöşü])", t)
+        return None if not lead else lead.group(1) in ("evet", "var")
+    if yes:
         return True
-    if no and not yes:
+    if no:
         return False
     return None
 
 
 # "Bilmiyorum / emin değilim / geç" → alan GÖZLENMEMİŞ bırakılır, tekrar sorulmaz
-_SKIP = ["bilmiyorum", "bilemiyorum", "emin değilim", "hatırlamıyorum", "geç", "atla",
+_SKIP = ["bilmiyorum", "bilemiyorum", "emin değilim", "hatırlamıyorum",
          "cevap vermek istemiyorum", "söylemek istemiyorum", "fikrim yok"]
+# Tek başına söylendiğinde atlama; "geçmeyen öksürük", "geçen hafta", "geçirmedim" atlama DEĞİLDİR
+_SKIP_WHOLE = ["geç", "geçelim", "geçin", "geçiniz", "atla", "atlayalım", "pas", "sonraki soru", "sonrakine geç"]
 
 
 def is_skip(text: str) -> bool:
-    t = text.lower().replace("̇", "")
-    return any(w in t for w in _SKIP)
+    import re
+    t = _tr_lower(text)
+    if _has_word(_SKIP, t):
+        return True
+    return any(re.search(_WORD_START + re.escape(w) + r"(?![a-zçğıöşü])", t) for w in _SKIP_WHOLE)
+
+
+# Görüşmeyi bitirme isteği: yalnız cümlenin TAMAMI bu ifadelerden biriyse (cevabın içinde geçen "kapat" sayılmaz)
+_STOP = {"kapat", "kapatın", "kapatalım", "bitir", "bitirin", "bitirelim", "durdur", "durdurun", "sonlandır",
+         "sonlandırın", "çıkış", "çık", "iptal", "iptal et", "vazgeçtim", "yeter", "görüşmeyi bitir",
+         "görüşmeyi kapat", "görüşmeyi sonlandır", "görüşmeyi durdur", "görüşmeyi bitirelim",
+         "bitirmek istiyorum", "kapatmak istiyorum", "durmak istiyorum", "çıkmak istiyorum",
+         "devam etmek istemiyorum", "görüşmeyi bitirmek istiyorum", "görüşmeyi sonlandırmak istiyorum"}
+GOODBYE = "Görüşmeyi sonlandırıyorum. Dilediğiniz zaman yeniden başlayabilirsiniz."
+
+
+class ConversationEnded(Exception):
+    """Kullanıcı görüşmeyi yarıda bitirdi (sesli/yazılı 'kapat' ya da istemcideki 'Bitir' düğmesi)."""
+
+
+def is_stop_request(text: str) -> bool:
+    import re
+    t = re.sub(r"[^a-zçğıöşü ]", " ", _tr_lower(text))
+    t = re.sub(r"\b(lütfen|artık|tamam|şimdi)\b", " ", t)
+    return re.sub(r"\s+", " ", t).strip() in _STOP
 
 
 # ──────────────────────────────────────────────
@@ -477,6 +519,14 @@ class ConversationAgent:
         for attempt in range(3):
             smoke_ans = self._heard(smoke_hint)
             self._absorb(smoke_ans)
+            if "SMOKING" not in self.evidence and self.nlp_mode == "llm" and smoke_ans:
+                # LLM "on beş senedir, günde bir paket" cevabında durumu boş bırakabiliyor (kullanıcı "içiyorum"
+                # demedi); soru sigara olduğu için kural tabanlı çözümleyici bunu aktif içici sayar.
+                from nlp.symptom_extractor import extract_keywords
+                kw = extract_keywords(smoke_ans)
+                for k in ("SMOKING", "_cigs_per_day", "_years_smoked", "_years_quit", "_pack_years"):
+                    if k in kw and self.evidence.get(k) is None:
+                        self.evidence[k] = kw[k]
             if "SMOKING" in self.evidence:
                 break
             yn = parse_yes_no(smoke_ans)         # yalın "evet" → aktif içici
@@ -644,8 +694,23 @@ class ConversationAgent:
         hint_yn = "Kullanıcı evet ya da hayır diyor; hayır ise doğrusunu söylüyor, örneğin hayır, yarım paket."
         ans = self._heard_after(f"Şunları not ettim: {sent}. Doğru mu?", hint_yn)
         for _ in range(2):
-            if parse_yes_no(ans) is not False:
+            yn = parse_yes_no(ans)
+            if yn is True:
                 return
+            if yn is None:
+                # Belirsiz cevap onay DEĞİLDİR (3 Ara 2026: "hayır, ben böyle bir şey demedim ki" onay sayılmıştı).
+                # Kullanıcı doğrudan düzeltmeyi söylemiş olabilir ("yarım paket"); değilse bir kez daha sor.
+                if not self._apply_correction(ans):
+                    ans = self._heard_after("Doğru anladıysam 'evet', yanlışsa 'hayır' der misiniz?", hint_yn)
+                    yn = parse_yes_no(ans)
+                    if yn is not False:
+                        if yn is None and self._apply_correction(ans):
+                            ans = self._heard_after(f"Düzelttim: {self._demographics_sentence()}. Doğru mu?", hint_yn)
+                            continue
+                        return
+                else:
+                    ans = self._heard_after(f"Düzelttim: {self._demographics_sentence()}. Doğru mu?", hint_yn)
+                    continue
             changed = self._apply_correction(ans)                # düzeltme aynı cümlede mi?
             if not changed:
                 self._say("Peki, hangisi yanlıştı? Doğrusunu söyler misiniz?")
@@ -833,6 +898,9 @@ class ConversationAgent:
             ans = self.ch.listen(stt_hint) or ""
             if ans:
                 print(f"   📝 Algılanan: \"{ans}\"")
+            if ans and is_stop_request(ans):
+                self.ch.say(GOODBYE)
+                raise ConversationEnded()
             if not (ans and is_side_question(ans)) or len(self._pending_side) >= MAX_SIDE_QUESTIONS:
                 break
             reply = answer_side_question(ans, prompt, self.evidence, self.nlp_mode)
@@ -874,7 +942,10 @@ def main():
 
     agent = ConversationAgent(Channel(args.channel), nlp_mode=args.nlp_mode,
                               model_version=args.model, transcript_meta={"kanal": f"cli-{args.channel}"})
-    agent.run()
+    try:
+        agent.run()
+    except ConversationEnded:
+        agent.transcript.note("görüşme kullanıcı tarafından sonlandırıldı")
 
 
 if __name__ == "__main__":

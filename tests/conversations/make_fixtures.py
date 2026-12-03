@@ -67,6 +67,23 @@ FIXTURES = [
      {"günde yirmi paket, beş yıl.": "STT hatası ('yarım' → 'yirmi'); günde 20 paket makul değil → ajan sormalı",
       "öksürüyorum, biraz nefes darlığı var. normalin üstünde bir halsizlik de yaşıyorum.":
           "özgün kayıtta buradan doğrudan aile öyküsüne geçildi; anılmayan 4 belirti tek tek sorulmalı"}),
+    ("05_browser_voice_senedir",
+     ["38 yaşındayım, erkek.", "on beş senedir, günde bir paket [sigara kullanımı, ~20 adet/gün].",
+      "hayır, ben böyle bir şey demedim ki.", "günde yarım paket içiyorum", "evet",
+      "geçmeyen bir öksürüğüm var", "hayır", "hayır", "hayır", "hayır", "hayır", "hayır",
+      "hayır", "hayır", "hayır", "İstanbul"],
+     "3 Aralık 2026 tarayıcı denemesi (Mac/Chrome, sesli, özgün kayıt llm modu). Özgün kayıtta: 'senedir' içindeki "
+     "'nedir' yüzünden sigara cevapları ara soru sanılıp yutuldu ve sigara sorusu beş kez soruldu; 'böyle' içindeki "
+     "'öyle' yüzünden onaydaki 'hayır' belirsiz sayılıp onay kabul edildi. Bu kayıt düzeltilmiş akıştır "
+     "(keyword modunda oynatılır; onaydaki düzeltme ve 'geçmeyen öksürük' cevabı eklendi).",
+     ['_age_exact=38', 'GENDER=1', 'SMOKING=1', '_years_smoked=15', '_cigs_per_day=10', '_pack_years=7.5',
+      'ajan_der="15 yıldır günde 1 paket sigara içiyorsunuz"', 'ajan_der="hangisi yanlıştı"',
+      'ajan_der="Düzelttim"', 'ajan_demez="tam alamadım"', 'ajan_demez="akciğer hastalığı geçirdiniz"',
+      'COUGHING=1', 'HEMOPTYSIS=0', '_province="İstanbul"', 'bitti=true'],
+     {"on beş senedir, günde bir paket [sigara kullanımı, ~20 adet/gün].":
+          "özgün kayıtta bu cevap ara soru sanıldı; LLM kendi sorusunu uydurdu, sonra sigara sorusu tekrarlandı",
+      "hayır, ben böyle bir şey demedim ki.": "özgün kayıtta onay sayılıp belirtilere geçildi; neyin yanlış olduğu sorulmalı",
+      "geçmeyen bir öksürüğüm var": "'geçmeyen' içindeki 'geç' atlama sayılıyordu; öksürük kaydedilmeli ve yeniden sorulmamalı"}),
 ]
 
 

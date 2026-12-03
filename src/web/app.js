@@ -38,7 +38,7 @@ function pct(n) {                              // %10 altında iki ondalık: ban
 }
 function show(view) {
   for (const v of ["welcome", "chat", "result"]) $("view-" + v).hidden = v !== view;
-  $("composer").hidden = view !== "chat"; $("btn-mode").hidden = view !== "chat";
+  $("composer").hidden = view !== "chat"; $("btn-mode").hidden = view !== "chat"; $("btn-end").hidden = view !== "chat";
 }
 function toast(msg, ms = 4000) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), ms); }
 function setBusy(b) { S.busy = b; $("composer").classList.toggle("busy", b); $("typing").hidden = !b; if (b) scrollDown(); }
@@ -107,6 +107,7 @@ function renderChips(hint) {
 
 // ───────── tur akışı ─────────
 async function handleTurn(data) {
+  if (data.session_id && data.session_id !== S.sid) return;      // bitirilmiş/eski oturumun geciken cevabı
   S.status = data.status; S.hint = data.hint || "";
   if (data.heard !== undefined && data.heard !== null) addMessage("user", data.heard || "(anlaşılamadı)");
   const urls = [];
@@ -119,6 +120,12 @@ async function handleTurn(data) {
     renderResult(data.result);
     enqueueAudio(urls.slice(-1)).then(() => {});     // sonuç özetini oku (yalnız sesli modda)
     setTimeout(() => { show("result"); window.scrollTo({ top: 0 }); }, 600);
+    return;
+  }
+  if (data.status === "ended") {                    // kullanıcı "görüşmeyi bitir" dedi
+    await enqueueAudio(urls);
+    toast("Görüşme sonlandırıldı.");
+    setTimeout(restart, 1200);
     return;
   }
   if (data.status === "error" || data.status === "expired") {
@@ -148,6 +155,7 @@ async function startSession(mode) {
     if (CFG.nlp) body.nlp_mode = CFG.nlp;
     $("messages").innerHTML = "";
     show("chat"); setBusy(true);
+    S.sid = null;
     const data = await api("/sessions", { method: "POST", json: body });
     S.sid = data.session_id;
     await handleTurn(data);
@@ -279,6 +287,12 @@ async function startRecording(auto = false) {
       blind = true;
       $("mic-status").textContent = "Dinliyorum… Bitirince mikrofona dokunun.";
     }
+    // Gürültü bastırmalı mikrofonda sessizlik de ~0 okunur: kullanıcı ilk 1,5 sn sustuysa "kör" sanılıyordu ve
+    // otomatik durma kapanıyordu (3 Ara 2026, Mac/Chrome). Sonradan gerçek bir düzey görülürse ölçüm çalışıyordur.
+    if (blind && rms > VAD.minLevel) {
+      blind = false; spoke = true; lastVoice = now;
+      $("mic-status").textContent = "Dinliyorum… Bitirince susmanız yeterli (ya da mikrofona dokunun).";
+    }
     if (blind) { if (now - t0 > VAD.blindMaxMs) finish(false); return; }
     thr = Math.max(VAD.minLevel, (nSamples ? noise / nSamples : 0) * 2.5);
     if (rms > thr) { spoke = true; lastVoice = now; }
@@ -362,6 +376,14 @@ async function downloadTranscript() {         // agent:/user: satırları — ha
   } catch (e) { toast("Kayıt indirilemedi: " + e.message); }
 }
 
+async function endSession() {                    // üstteki "Bitir" düğmesi
+  const sid = S.sid;
+  cancelRecording(); stopAudio(); setBusy(false);
+  restart();
+  toast("Görüşme sonlandırıldı.");
+  if (sid) { try { await api(`/sessions/${sid}/end`, { method: "POST" }); } catch { /* oturum zaten kapanmış olabilir */ } }
+}
+
 function restart() {
   cancelRecording(); stopAudio(); releaseMic();
   Object.assign(S, { sid: null, status: null, hint: "", result: null, recording: false });
@@ -380,6 +402,7 @@ $("btn-mode").onclick = async () => {
   setMode("voice");
   if (S.status === "awaiting_input" && !S.busy) startRecording(true);
 };
+$("btn-end").onclick = endSession;
 $("btn-restart").onclick = restart;
 $("btn-report").onclick = openReport;
 $("btn-transcript").onclick = downloadTranscript;

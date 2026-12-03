@@ -1,0 +1,63 @@
+# Praevidio konuşma kaydı
+# oturum: 05_browser_voice_senedir  ·  model: v3  ·  nlp: keyword  ·  kanal: test-fixture
+# English note: recorded conversation in Turkish, the language of the app; format and keys in README.md.
+# 3 Aralık 2026 tarayıcı denemesi (Mac/Chrome, sesli, özgün kayıt llm modu). Özgün kayıtta: 'senedir' içindeki 'nedir' yüzünden sigara cevapları ara soru sanılıp yutuldu ve sigara sorusu beş kez soruldu; 'böyle' içindeki 'öyle' yüzünden onaydaki 'hayır' belirsiz sayılıp onay kabul edildi. Bu kayıt düzeltilmiş akıştır (keyword modunda oynatılır; onaydaki düzeltme ve 'geçmeyen öksürük' cevabı eklendi).
+agent: Merhaba. Sağlıklı bir risk analizi yapabilmem için öncelikle yaşınızı ve cinsiyetinizi belirtir misiniz?
+user: 38 yaşındayım, erkek.
+agent: Sigara kullanıyor musunuz? Kullanıyorsanız ya da bıraktıysanız, günde kaç adet ve kaç yıl içtiğinizi de söyler misiniz?
+user: on beş senedir, günde bir paket [sigara kullanımı, ~20 adet/gün].
+>> özgün kayıtta bu cevap ara soru sanıldı; LLM kendi sorusunu uydurdu, sonra sigara sorusu tekrarlandı
+agent: Şunları not ettim: 38 yaşındasınız, erkeksiniz, 15 yıldır günde 1 paket sigara içiyorsunuz. Doğru mu?
+user: hayır, ben böyle bir şey demedim ki.
+>> özgün kayıtta onay sayılıp belirtilere geçildi; neyin yanlış olduğu sorulmalı
+agent: Peki, hangisi yanlıştı? Doğrusunu söyler misiniz?
+user: günde yarım paket içiyorum
+agent: Düzelttim: 38 yaşındasınız, erkeksiniz, 15 yıldır günde 10 adet sigara içiyorsunuz. Doğru mu?
+user: evet
+agent: Teşekkürler. Son haftalarda sizi rahatsız eden şikâyetleriniz neler? Örneğin öksürük, nefes darlığı, göğüs ağrısı, halsizlik gibi; yoksa 'şikâyetim yok' diyebilirsiniz.
+user: geçmeyen bir öksürüğüm var
+>> 'geçmeyen' içindeki 'geç' atlama sayılıyordu; öksürük kaydedilmeli ve yeniden sorulmamalı
+agent: Şunları not ettim: öksürük.
+agent: Şimdi birkaç belirtiyi tek tek soracağım. Lütfen 'evet', 'hayır' ya da 'bilmiyorum' şeklinde yanıtlayın.
+agent: Nefes darlığı yaşıyor musunuz?
+user: hayır
+agent: Göğüs ağrınız var mı?
+user: hayır
+agent: Solunumunuzda hırıltı oluyor mu?
+user: hayır
+agent: Sık sık yorgunluk veya halsizlik hissediyor musunuz?
+user: hayır
+agent: Hiç kan tükürdüğünüz oldu mu?
+user: hayır
+agent: Son dönemde istemsiz kilo kaybınız oldu mu?
+user: hayır
+agent: Birinci derece akrabalarınızda (anne, baba, kardeş) akciğer kanseri öyküsü var mı?
+user: hayır
+agent: Şu meslek gruplarından birinde uzun süre çalıştınız mı: inşaat, yıkım, tersane, maden, yalıtım, oto tamir, çimento veya eternit fabrikası?
+user: hayır
+agent: Doktorunuz size KOAH, amfizem veya kronik bronşit tanısı koydu mu?
+user: hayır
+agent: Hangi ilde yaşıyorsunuz?
+user: İstanbul
+agent: Değerlendirmeniz tamamlandı. Risk faktörlerinize göre önümüzdeki altı yıl için tahmini riskiniz yüzde 0,06; bu, tarama eşiğinin altında. Bu sayı küçük görünebilir, ama şöyle düşünün: Sizinle aynı özelliklere sahip 100.000 kişiden yaklaşık 64 kişinin önümüzdeki 6 yılda akciğer kanseri tanısı alması beklenir. Aynı yaşta ve cinsiyette, sigara içmeyen ve risk etkeni olmayan 100.000 kişide bu sayı yaklaşık 8,3; yani riskiniz yaşıtlarınızın yaklaşık 7,7 katı. Sigaraya bu şekilde devam ederseniz 50 yaşında 6 yıllık riskiniz yaklaşık yüzde 0,24 olur; bugün bırakırsanız aynı yaşta yaklaşık yüzde 0,09. Bildirdiğiniz belirtiler büyük olasılıkla akciğer kanseri dışındaki nedenlere bağlı; birkaç haftadır sürüyor ya da artıyorsa aile hekiminize görünün. 6 yıllık riskiniz şu an tarama eşiğinin altında. Bu, risk faktörlerinizin önemsiz olduğu anlamına gelmez; sigara, yaş veya mesleki maruziyet varsa önemini korur. Yeni bir belirti olursa hekiminize başvurun. Unutmayın, bu bir tarama ve farkındalık aracıdır, kesin tanı koymaz. Ne kadar erken tarama, o kadar erken teşhis. Detaylı raporunuzu indirmek için rapor butonuna basabilirsiniz.
+# --- sonuç ---
+# model sürümü: 3.1
+# 6 yıllık: %0,06 (Tarama eşiğinin altında) · tam: %0,05 (Düşük Risk) · alarm: none
+# belirti katmanı: %0,01 (low, eşik %3) · kısa sürede hekim: False
+# göreli risk: ×7.67 · projeksiyon: Sigaraya bu şekilde devam ederseniz 50 yaşında 6 yıllık riskiniz yaklaşık %0,24 olur; bugün bırakırsanız aynı yaşta yaklaşık %0,09.
+# kanıt: {"AGE": 0, "AIR_POLLUTION": 1, "ASBESTOS": 0, "CHEST_PAIN": 0, "COPD": 0, "COUGHING": 1, "FAMILY_HISTORY": 0, "FATIGUE": 0, "GENDER": 1, "HEMOPTYSIS": 0, "SHORTNESS_OF_BREATH": 0, "SMOKING": 1, "WEIGHT_LOSS": 0, "WHEEZING": 0, "_age_exact": 38, "_cigs_per_day": 10, "_pack_years": 7.5, "_province": "İstanbul", "_years_smoked": 15}
+# beklenen: _age_exact=38
+# beklenen: GENDER=1
+# beklenen: SMOKING=1
+# beklenen: _years_smoked=15
+# beklenen: _cigs_per_day=10
+# beklenen: _pack_years=7.5
+# beklenen: ajan_der="15 yıldır günde 1 paket sigara içiyorsunuz"
+# beklenen: ajan_der="hangisi yanlıştı"
+# beklenen: ajan_der="Düzelttim"
+# beklenen: ajan_demez="tam alamadım"
+# beklenen: ajan_demez="akciğer hastalığı geçirdiniz"
+# beklenen: COUGHING=1
+# beklenen: HEMOPTYSIS=0
+# beklenen: _province="İstanbul"
+# beklenen: bitti=true

@@ -11,6 +11,7 @@ Uç noktalar
   POST /sessions                     yeni oturum → ilk mesajlar (karşılama + ilk soru)
   POST /sessions/{id}/turn           metin cevabı → sonraki mesajlar (ya da sonuç)
   POST /sessions/{id}/turn-audio     ses dosyası (m4a/wav/webm…) → STT → /turn ile aynı
+  POST /sessions/{id}/end            görüşmeyi yarıda bitir (istemcideki 'Bitir' düğmesi)
   GET  /sessions/{id}                durum, transkript, toplanan kanıt, sonuç
   GET  /sessions/{id}/report         PDF (WeasyPrint yoksa HTML) rapor
   GET  /tts/{key}.mp3                mesajın sesli hâli (önbellekli; tts=true ile istenir)
@@ -28,6 +29,7 @@ Ortam değişkenleri
 import hashlib
 import mimetypes
 import os
+import re
 import sys
 import tempfile
 from contextlib import asynccontextmanager
@@ -147,7 +149,7 @@ class Result(BaseModel):
 
 class TurnOut(BaseModel):
     session_id: str
-    status: Literal["awaiting_input", "processing", "finished", "error", "expired"]
+    status: Literal["awaiting_input", "processing", "finished", "error", "expired", "ended"]
     messages: List[Message]
     hint: str = Field("", description="Beklenen cevap için ipucu (STT bağlamı)")
     heard: Optional[str] = Field(None, description="Ses turunda STT'nin anladığı metin")
@@ -279,7 +281,18 @@ def turn_audio(sid: str, file: UploadFile = File(...)):
         except OSError:
             pass
     msgs = STATE["manager"].turn(sess, heard or "", kind="audio")
-    return _turn_out(sess, msgs, heard=heard)
+    # Ekranda kullanıcının söylediği gösterilir; "[sigara kullanımı, ~20 adet/gün]" gibi tıbbi terim notları
+    # yalnız çözümleme içindir.
+    shown = re.sub(r"\s*\[[^\]]*\]", "", heard or "").strip()
+    return _turn_out(sess, msgs, heard=shown)
+
+
+@app.post("/sessions/{sid}/end", response_model=TurnOut, dependencies=[Depends(require_token)])
+def end_session(sid: str):
+    """Görüşmeyi yarıda bitirir (istemcideki 'Bitir' düğmesi). Bitmiş bir oturumda etkisizdir."""
+    sess = _session(sid)
+    msgs = STATE["manager"].end(sess)
+    return _turn_out(sess, msgs)
 
 
 @app.get("/sessions/{sid}", dependencies=[Depends(require_token)])

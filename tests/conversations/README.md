@@ -13,6 +13,7 @@ changes. The conversations are in Turkish because the app speaks Turkish.
 | `02_woman_35_all_symptoms.txt` | Woman of 35 with every risk factor except COPD and all seven symptoms: the 6-year layer stays below the screening threshold, the relative-risk, natural-frequency and projection sentences are spoken, and prompt assessment is advised through the symptom layer although the NICE age rule does not apply. |
 | `03_phone_male_45_short_answers.txt` | First phone trial: terse answers such as "45 yaş erkek" are understood at once and the confirmation repeats the dose in the user's own words instead of pack-years. |
 | `04_phone_voice_twenty_packs.txt` | Second phone trial: a speech-to-text error ("twenty packs a day") is questioned, the correction is confirmed, and the four symptoms the user did not mention are asked one by one. |
+| `05_browser_voice_senedir.txt` | Browser voice trial: answers with "senedir" were mistaken for the side question "nedir?" and swallowed, so smoking was asked five times; a "no" at the confirmation was taken as a yes; "geçmeyen öksürük" was taken as "skip". |
 
 ## Format
 

@@ -159,7 +159,7 @@ CURRENT_SMOKER_KEYWORDS = [
     "sigara içiyorum", "sigara kullanıyorum", "içici",
     "günde bir paket", "günde 1 paket", "yıllardır içerim", "hala içiyorum",
     # tek kelimelik aktif ifadeler ("içmiyorum"/"kullanmıyorum" bunlarla ÇAKIŞMAZ)
-    "içiyorum", "kullanıyorum", "içerim", "içmekteyim", "içiyom", "paket", "yıldır",
+    "içiyorum", "kullanıyorum", "içerim", "içmekteyim", "içiyom", "paket", "yıldır", "senedir",
 ]
 FORMER_SMOKER_KEYWORDS = [
     "sigarayı bıraktım", "bırakalı", "eski içici",
