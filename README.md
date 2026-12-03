@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?style=flat&logo=fastapi&logoColor=white)
 ![pgmpy](https://img.shields.io/badge/pgmpy-Bayesian_network-orange?style=flat)
-![Tests](https://img.shields.io/badge/tests-286_passing-brightgreen?style=flat)
+![Tests](https://img.shields.io/badge/tests-291_passing-brightgreen?style=flat)
 ![License](https://img.shields.io/badge/License-AGPL_v3-blue.svg)
 
 Praevidio AI interviews a person in Turkish, by voice or text, about age, smoking, symptoms and other risk factors.
@@ -91,7 +91,7 @@ Every score of every scenario under the three versions is in
 
 ## Validation
 
-- **286 automated tests** (`tests/model`, `tests/api`, `tests/conversations`), none of which call a paid API.
+- **291 automated tests** (`tests/model`, `tests/api`, `tests/conversations`), none of which call a paid API.
 - **Clinical plausibility.** All 127 symptom combinations, on several base profiles, stay inside bounds derived
   from the positive predictive values of Hamilton et al. 2005; v3.0 broke them 270 times, v3.1 never does.
 - **External references.** The 6-year layer is checked against PLCOm2012 and Wakelee 2007, the symptom

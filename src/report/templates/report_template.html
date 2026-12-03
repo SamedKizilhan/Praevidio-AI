@@ -145,6 +145,13 @@
             background: #e0f5e0;
             color: #27ae60;
         }
+        .badge-present, .badge-absent, .badge-unknown {
+            white-space: nowrap;
+        }
+        .badge-unknown {
+            background: #eceff1;
+            color: #546e7a;
+        }
         .badge-risk {
             background: #fff3e0;
             color: #e67e22;
@@ -288,26 +295,26 @@
         {% endif %}
     </div>
 
-    <!-- ICD-10 Clinical Findings -->
+    <!-- Risk factors that are present, with their ICD-10 codes -->
     <div class="section">
-        <h3 class="section-title">🔬 ICD-10 Klinik Bulgular / Clinical Findings</h3>
-        {% if icd10_findings %}
+        <h3 class="section-title">🔬 Risk Etkenleri — ICD-10 / Risk Factors (ICD-10)</h3>
+        {% if risk_factor_codes %}
         <table>
             <tr>
-                <th>ICD-10 Kodu</th>
-                <th>Bulgu</th>
-                <th>Durum</th>
+                <th style="width: 18%;">ICD-10</th>
+                <th>Risk etkeni</th>
+                <th>Risk factor</th>
             </tr>
-            {% for finding in icd10_findings %}
+            {% for f in risk_factor_codes %}
             <tr>
-                <td><strong>{{ finding.code }}</strong></td>
-                <td>{{ finding.feature }}</td>
-                <td><span class="badge badge-present">Mevcut / Present</span></td>
+                <td><strong>{{ f.code }}</strong></td>
+                <td>{{ f.name_tr }}</td>
+                <td>{{ f.name_en }}</td>
             </tr>
             {% endfor %}
         </table>
         {% else %}
-        <p style="color: #888; font-style: italic;">Semptom bulgusu bildirilmemiştir. / No symptom findings reported.</p>
+        <p style="color: #888; font-style: italic;">Kodlanacak bir risk etkeni bildirilmedi. / No codable risk factor reported.</p>
         {% endif %}
     </div>
 
@@ -334,27 +341,29 @@
     </div>
     {% endif %}
 
-    <!-- Symptom Summary -->
+    <!-- Symptoms: all seven, three states -->
     <div class="section">
-        <h3 class="section-title">📋 Semptom Özeti / Symptom Summary</h3>
+        <h3 class="section-title">📋 Belirtiler / Symptoms</h3>
         <table>
             <tr>
-                <th>Semptom</th>
-                <th>Durum</th>
+                <th style="width: 18%;">ICD-10</th>
+                <th>Belirti / Symptom</th>
+                <th style="width: 34%;">Durum / Status</th>
             </tr>
-            {% for symptom in symptom_summary %}
+            {% for sym in symptoms %}
             <tr>
-                <td>{{ symptom.name }}</td>
-                <td>
-                    {% if symptom.present %}
-                    <span class="badge badge-present">✓ Mevcut</span>
-                    {% else %}
-                    <span class="badge badge-absent">✗ Yok</span>
-                    {% endif %}
-                </td>
+                <td><strong>{{ sym.code }}</strong></td>
+                <td>{{ sym.name_tr }} / {{ sym.name_en }}</td>
+                <td><span class="badge badge-{{ sym.status }}">{{ sym.status_tr }} / {{ sym.status_en }}</span></td>
             </tr>
             {% endfor %}
         </table>
+        {% if symptoms_unknown %}
+        <p style="font-size: 9pt; color: #777; margin-top: 4px;">
+            <em>Cevaplanmadı:</em> hasta "bilmiyorum" dedi ya da cevap anlaşılamadı; model bu belirtiyi var ya da yok saymaz.
+            / <em>Not answered:</em> the patient said "I don't know" or the answer was unclear; the model treats the symptom as unobserved.
+        </p>
+        {% endif %}
     </div>
 
     <!-- Recommendations -->

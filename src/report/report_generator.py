@@ -38,15 +38,61 @@ from config import (
 # ICD-10 Code Mapping for Report
 # ──────────────────────────────────────────────
 
-SYMPTOM_ICD10 = {
-    "COUGHING": {"code": "R05", "name_tr": "Öksürük", "name_en": "Cough"},
-    "SHORTNESS_OF_BREATH": {"code": "R06.0", "name_tr": "Nefes Darlığı", "name_en": "Dyspnea"},
-    "CHEST_PAIN": {"code": "R07.9", "name_tr": "Göğüs Ağrısı", "name_en": "Chest Pain"},
-    "WHEEZING": {"code": "R06.2", "name_tr": "Hırıltılı Solunum", "name_en": "Wheezing"},
-    "FATIGUE": {"code": "R53", "name_tr": "Yorgunluk / Halsizlik", "name_en": "Fatigue"},
-    "HEMOPTYSIS": {"code": "R04.2", "name_tr": "Hemoptizi (Kan Tükürme)", "name_en": "Hemoptysis"},
-    "WEIGHT_LOSS": {"code": "R63.4", "name_tr": "Kilo Kaybı", "name_en": "Weight Loss"},
+# Kodlar tek kaynaktan gelir: modelin ICD10_MAP tablosu (icd10_code). Burada yalnız adlar durur; kod iki yerde
+# ayrı yazılınca aynı belirti raporun iki tablosunda farklı kodla çıkıyordu (halsizlik: R53 ve R53.83).
+SYMPTOM_NAMES = {
+    "COUGHING": {"name_tr": "Öksürük", "name_en": "Cough"},
+    "SHORTNESS_OF_BREATH": {"name_tr": "Nefes darlığı", "name_en": "Dyspnea"},
+    "CHEST_PAIN": {"name_tr": "Göğüs ağrısı", "name_en": "Chest pain"},
+    "WHEEZING": {"name_tr": "Hırıltılı solunum", "name_en": "Wheezing"},
+    "FATIGUE": {"name_tr": "Yorgunluk / halsizlik", "name_en": "Fatigue"},
+    "HEMOPTYSIS": {"name_tr": "Kan tükürme (hemoptizi)", "name_en": "Hemoptysis"},
+    "WEIGHT_LOSS": {"name_tr": "İstemsiz kilo kaybı", "name_en": "Unintended weight loss"},
 }
+# Belirtinin üç durumu: hekim "soruldu, hasta yok dedi" ile "cevap alınamadı"yı ayırabilmeli.
+SYMPTOM_STATUS = {
+    "present": {"tr": "Var", "en": "Present"},
+    "absent": {"tr": "Yok", "en": "Absent"},
+    "unknown": {"tr": "Cevaplanmadı", "en": "Not answered"},
+}
+# Kodlanabilir risk etkenleri: yalnız VAR olanlar listelenir (tümünün değeri Hasta Profili tablosundadır).
+# (değişken, hangi değerlerde listelenir, Türkçe ad, İngilizce ad)
+RISK_FACTOR_NAMES = [
+    ("SMOKING", (1,), "Tütün kullanımı (halen içiyor)", "Tobacco use (current smoker)"),
+    ("FAMILY_HISTORY", (1,), "Ailede akciğer kanseri öyküsü (1. derece akraba)", "Family history of lung cancer (first-degree relative)"),
+    ("ASBESTOS", (1,), "Mesleki toz / asbest maruziyeti (öz-bildirim)", "Occupational dust / asbestos exposure (self-reported)"),
+    ("COPD", (1,), "KOAH, amfizem ya da kronik bronşit (hekim tanısı, öz-bildirim)", "COPD, emphysema or chronic bronchitis (physician-diagnosed, self-reported)"),
+    ("AIR_POLLUTION", (1, 2), "Hava kirliliği maruziyeti (il PM2.5)", "Exposure to air pollution (provincial PM2.5)"),
+]
+
+
+def icd10_code(var: str) -> str:
+    """Değişkenin ICD-10 kodu — modelin tablosundan (tek kaynak)."""
+    from model.hybrid_bayesian_network_v3 import HybridLungCancerEngineV3
+    return HybridLungCancerEngineV3.ICD10_MAP.get(var, "")
+
+
+def symptom_rows(evidence: dict) -> list:
+    """Yedi belirtinin tamamı, üç durumlu: 1 → var, 0 → yok, kanıtta yoksa → cevaplanmadı ("bilmiyorum" ya da
+    anlaşılamayan cevap; model de bu belirtiyi gözlenmemiş sayar)."""
+    rows = []
+    for var, names in SYMPTOM_NAMES.items():
+        v = (evidence or {}).get(var)
+        status = "present" if v == 1 else ("absent" if v == 0 else "unknown")
+        rows.append({"var": var, "code": icd10_code(var), "name_tr": names["name_tr"], "name_en": names["name_en"],
+                     "status": status, "status_tr": SYMPTOM_STATUS[status]["tr"], "status_en": SYMPTOM_STATUS[status]["en"]})
+    return rows
+
+
+def risk_factor_codes(evidence: dict) -> list:
+    """Var olan risk etkenleri, ICD-10 koduyla."""
+    rows = []
+    for var, values, name_tr, name_en in RISK_FACTOR_NAMES:
+        v = (evidence or {}).get(var)
+        if v in values:
+            level = {1: (" — orta", " — moderate"), 2: (" — yüksek", " — high")}[v] if var == "AIR_POLLUTION" else ("", "")
+            rows.append({"var": var, "code": icd10_code(var), "name_tr": name_tr + level[0], "name_en": name_en + level[1]})
+    return rows
 
 AGE_GROUP_LABELS = {
     0: {"tr": "55 yaş altı", "en": "Under 55"},
@@ -75,6 +121,10 @@ FAMILY_HISTORY_LABELS = {
 ASBESTOS_LABELS = {
     0: {"tr": "Bildirilmedi", "en": "Not reported"},
     1: {"tr": "Mesleki risk (öz-bildirim)", "en": "Occupational risk (self-reported)"},
+}
+COPD_LABELS = {
+    0: {"tr": "Tanı bildirilmedi", "en": "No diagnosis reported"},
+    1: {"tr": "Var (hekim tanısı, öz-bildirim)", "en": "Yes (physician-diagnosed, self-reported)"},
 }
 AIR_POLLUTION_LABELS = {
     0: {"tr": "Düşük (il PM2.5)", "en": "Low (provincial PM2.5)"},
@@ -209,6 +259,12 @@ def prepare_template_data(risk_result: dict, evidence: dict = None) -> dict:
                 "name_tr": "Mesleki Maruziyet", "name_en": "Occupational Exposure",
                 "value_tr": ab["tr"], "value_en": ab["en"]
             })
+        if "COPD" in evidence:
+            cp = COPD_LABELS.get(evidence["COPD"], {"tr": "Bilinmiyor", "en": "Unknown"})
+            risk_factors.append({
+                "name_tr": "KOAH / Kronik Bronşit", "name_en": "COPD / Chronic Bronchitis",
+                "value_tr": cp["tr"], "value_en": cp["en"]
+            })
         if "AIR_POLLUTION" in evidence:
             ap = AIR_POLLUTION_LABELS.get(evidence["AIR_POLLUTION"], {"tr": "Bilinmiyor", "en": "Unknown"})
             prov = evidence.get("_province")
@@ -218,22 +274,11 @@ def prepare_template_data(risk_result: dict, evidence: dict = None) -> dict:
                 "value_tr": val_tr, "value_en": ap["en"]
             })
 
-    # Build ICD-10 findings (present symptoms only)
-    icd10_findings = []
-    for finding in risk_result.get("icd10_findings", []):
-        icd10_findings.append({
-            "code": finding.get("code", ""),
-            "feature": finding.get("feature", ""),
-        })
-
-    # Build symptom summary
-    symptom_summary = []
-    symptom_evidence = evidence or {}
-    for var, info in SYMPTOM_ICD10.items():
-        symptom_summary.append({
-            "name": f"{info['code']} — {info['name_tr']} / {info['name_en']}",
-            "present": symptom_evidence.get(var, 0) == 1,
-        })
+    # İki tablo, her birinin tek işi var (4 Ara 2026): belirtiler üç durumlu; risk etkenleri yalnız var olanlar.
+    # Önceden "ICD-10 Klinik Bulgular" var olan belirtileri de listeliyor (Semptom Özeti ile tekrar), bulgu adı
+    # yerine değişken adını (COUGHING) yazıyor ve cevaplanmayan belirti "Yok" görünüyordu.
+    symptoms = symptom_rows(evidence)
+    factor_codes = risk_factor_codes(evidence)
 
     # Açıklanabilirlik: her risk faktörünün odds-ratio katkısı
     risk_drivers = [
@@ -322,8 +367,9 @@ def prepare_template_data(risk_result: dict, evidence: dict = None) -> dict:
         "risk_level_en": RISK_LEVEL_LABELS[risk_level]["en"],
         "risk_factors": risk_factors,
         "risk_drivers": risk_drivers,
-        "icd10_findings": icd10_findings,
-        "symptom_summary": symptom_summary,
+        "symptoms": symptoms,
+        "symptoms_unknown": sum(1 for r in symptoms if r["status"] == "unknown"),
+        "risk_factor_codes": factor_codes,
         "recommendation_tr": rec_tr or RECOMMENDATIONS[risk_level]["tr"],
         "recommendation_en": rec_en or RECOMMENDATIONS[risk_level]["en"],
         "rec_level": rec_level,
@@ -429,13 +475,6 @@ if __name__ == "__main__":
         "cancer_probability": 0.247,
         "risk_level": "HIGH",
         "risk_score": 24.7,
-        "icd10_findings": [
-            {"code": "F17.21", "feature": "Nicotine dependence, cigarettes"},
-            {"code": "R05", "feature": "Cough"},
-            {"code": "R04.2", "feature": "Hemoptysis"},
-            {"code": "R53", "feature": "Malaise and fatigue"},
-            {"code": "R63.4", "feature": "Abnormal weight loss"},
-        ],
         "recommendations": {
             "tr": "Yüksek risk — acil değerlendirme gerekli",
             "en": "High risk — urgent evaluation required",
