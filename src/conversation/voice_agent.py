@@ -46,6 +46,7 @@ from nlp.symptom_extractor import (
 from stt.whisper_stt import post_process_medical_terms
 from conversation.clarify import is_side_question, answer_side_question, MAX_SIDE_QUESTIONS
 from conversation.transcript import TranscriptWriter, LoggingChannel, new_session_id
+from conversation.speech_text import speakable
 
 
 # ──────────────────────────────────────────────
@@ -106,10 +107,11 @@ class Channel:
 
     # --- Voice yardımcıları ---
     def _cache_path(self, text: str) -> Path:
+        """Önbellek anahtarı SESLENDİRİLEN metne göredir (sayılar yazıyla; bkz. speech_text.speakable)."""
         import hashlib
         voice_id = EDGE_TTS_VOICE if TTS_PROVIDER == "edge" else f"{TTS_MODEL}|{TTS_VOICE}|{TTS_SPEED}"
         key = hashlib.sha1(
-            f"{TTS_PROVIDER}|{voice_id}|{text}".encode("utf-8")
+            f"{TTS_PROVIDER}|{voice_id}|{speakable(text)}".encode("utf-8")
         ).hexdigest()[:16]
         d = PROCESSED_DATA_DIR / "tts_cache"
         d.mkdir(parents=True, exist_ok=True)
@@ -132,6 +134,36 @@ class Channel:
             print(f"   ⚠️  TTS sentez atlandı: {e}", flush=True)
             return False
 
+    # Sağlam bir ses dosyası karakter başına en az bu kadar bayttır (gerçek dosyalar ~900 B/karakter).
+    # Yarıda kesilmiş bir sentez (3 Ara 2026: "Hiç kan tükürdüğünüz oldu mu?" için 768 baytlık dosya haftalarca
+    # önbellekten sunuldu, soru hiç seslendirilmedi) bu eşiğin altında kalır.
+    MIN_AUDIO_BYTES, MIN_AUDIO_BYTES_PER_CHAR = 1500, 100
+
+    def _audio_ok(self, path: Path, text: str) -> bool:
+        try:
+            return path.stat().st_size >= max(self.MIN_AUDIO_BYTES, self.MIN_AUDIO_BYTES_PER_CHAR * len(speakable(text)))
+        except OSError:
+            return False
+
+    def audio_for(self, text: str):
+        """Metnin ses dosyası: önbellekte sağlam bir kopya varsa o; yoksa (ya da bozuksa) yeniden sentezlenir.
+        Sentez geçici dosyaya yapılır ve ancak sağlamsa önbelleğe taşınır. Başarısızsa None."""
+        import os
+        out = self._cache_path(text)
+        if self._audio_ok(out, text):
+            return out
+        tmp = out.with_suffix(".part")
+        for _ in range(2):                                  # bozuk çıktıda bir kez daha dene
+            if self._synthesize(speakable(text), tmp) and self._audio_ok(tmp, text):
+                os.replace(tmp, out)
+                return out
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        print(f"   ⚠️  TTS: sağlam ses üretilemedi: {text[:50]!r}", flush=True)
+        return None
+
     def prewarm(self, texts):
         """Sabit istemleri önceden sentezleyip diske önbellekler (demo'da anında oynar).
         Zoom/yavaş internet gecikmesini ve takılmaları büyük ölçüde ortadan kaldırır."""
@@ -139,12 +171,12 @@ class Channel:
             return
         if TTS_PROVIDER == "openai" and (not OPENAI_API_KEY or OPENAI_API_KEY.startswith("sk-your")):
             return
-        missing = [t for t in dict.fromkeys(texts) if t and not self._cache_path(t).exists()]
+        missing = [t for t in dict.fromkeys(texts) if t and not self._audio_ok(self._cache_path(t), t)]
         if not missing:
             return
         print(f"   🔥 TTS önbelleği ısıtılıyor ({len(missing)} istem)…", flush=True)
         for t in missing:
-            self._synthesize(t, self._cache_path(t))
+            self.audio_for(t)
         print("   ✅ TTS önbelleği hazır.", flush=True)
 
     def _tts(self, text: str):
@@ -153,10 +185,9 @@ class Channel:
         if TTS_PROVIDER == "openai" and (not OPENAI_API_KEY or OPENAI_API_KEY.startswith("sk-your")):
             return
         try:
-            cached = self._cache_path(text)
-            if not cached.exists():
-                if not self._synthesize(text, cached):
-                    return
+            cached = self.audio_for(text)
+            if cached is None:
+                return
             subprocess.run(["afplay", str(cached)], check=False, timeout=120)
         except Exception as e:
             print(f"   ⚠️  TTS atlandı (akış sürüyor): {e}", flush=True)

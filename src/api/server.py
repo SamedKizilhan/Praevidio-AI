@@ -343,7 +343,7 @@ def tts(key: str):
     if text is None:
         raise HTTPException(status_code=404, detail="Bilinmeyen ses anahtarı.")
     ch = STATE["tts_channel"]
-    out = ch._cache_path(text)
-    if not out.exists() and not ch._synthesize(text, out):
+    out = ch.audio_for(text)        # bozuk/yarım önbellek dosyası yeniden üretilir; sayılar yazıyla seslendirilir
+    if out is None:
         raise HTTPException(status_code=502, detail="Ses sentezlenemedi (TTS sağlayıcısı/anahtar).")
     return FileResponse(out, media_type="audio/mpeg")
