@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Praevidio AI</title>
   <meta name="description" content="Sesli akciğer kanseri risk farkındalığı değerlendirmesi">
-  <meta name="theme-color" content="#0f6e6e">
+  <meta name="theme-color" content="#0e6b6b">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -15,38 +15,61 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- Simgeler: emoji yerine tek bir çizgi simge takımı (her cihazda aynı görünür, metin rengini alır) -->
+  <svg xmlns="http://www.w3.org/2000/svg" hidden>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/></symbol>
+  </svg>
+
   <header class="topbar">
     <img src="icons/icon-192.png" alt="" class="logo">
     <span class="brand">Praevidio AI</span>
-    <button id="btn-mode" class="mode-btn" hidden></button>
-    <button id="btn-end" class="mode-btn end-btn" hidden aria-label="Görüşmeyi bitir">✕ Bitir</button>
+    <button id="btn-mode" class="bar-btn" hidden></button>
+    <button id="btn-end" class="bar-btn end-btn" hidden aria-label="Görüşmeyi bitir">
+      <svg class="icon"><use href="#i-x"/></svg><span>Bitir</span></button>
+    <!-- ilerleme çubuğu üst çubuğun alt kenarında durur (sayfa kayınca da görünür) -->
+    <div id="progress" class="progress" hidden role="progressbar" aria-label="Görüşmenin ilerleyişi" aria-valuemin="0" aria-valuemax="100">
+      <span id="progress-bar"></span>
+    </div>
   </header>
 
   <!-- 1) Karşılama -->
   <main id="view-welcome" class="view">
     <section class="card welcome">
+      <p class="eyebrow">Akciğer kanseri risk farkındalığı</p>
       <h1>Akciğer sağlığınız için kısa bir sohbet</h1>
-      <p>Size yaşınızı, sigara kullanımınızı, risk etkenlerinizi ve belirtilerinizi soracağım.
-         Yaklaşık 4–5 dakika sürer. Anlamadığınız bir şey olursa istediğiniz an sorabilirsiniz.</p>
+      <p class="lead">Önce şikâyetlerinizi dinleyeceğim, sonra yaşınızı, sigara kullanımınızı ve birkaç risk etkenini
+         soracağım. Yaklaşık 4–5 dakika sürer.</p>
       <ul class="facts">
-        <li>Sonunda risk düzeyinizi ve size uygun öneriyi göreceksiniz.</li>
-        <li>Doktorunuza götürebileceğiniz bir rapor oluşturulur.</li>
+        <li><svg class="icon"><use href="#i-check"/></svg>Sonunda riskinizi ve size uygun adımı görürsünüz.</li>
+        <li><svg class="icon"><use href="#i-check"/></svg>Doktorunuza götürebileceğiniz bir rapor oluşturulur.</li>
+        <li><svg class="icon"><use href="#i-check"/></svg>Anlamadığınız bir şeyi istediğiniz an sorabilirsiniz.</li>
       </ul>
-      <p class="disclaimer">Bu uygulama bir <strong>farkındalık ve tarama aracıdır, tanı koymaz.</strong>
-         Acil bir sağlık sorununuz varsa 112'yi arayın.</p>
       <h2 class="choose">Nasıl görüşmek istersiniz?</h2>
       <div class="mode-choice">
-        <button id="btn-start-voice" class="primary big mode-card">
-          <span class="mode-icon" aria-hidden="true">🎤</span>
-          <span><strong>Sesli görüşme</strong><br>
-            <span class="mode-sub">Soruları dinleyin, konuşarak ya da seçeneklere dokunarak cevaplayın.</span></span>
+        <button id="btn-start-voice" class="mode-card primary">
+          <span class="mode-icon"><svg class="icon"><use href="#i-mic"/></svg></span>
+          <span><strong>Sesli görüşme</strong>
+            <span class="mode-sub">Soruları dinleyin; konuşarak ya da seçeneklere dokunarak cevaplayın.</span></span>
         </button>
-        <button id="btn-start-text" class="secondary big mode-card">
-          <span class="mode-icon" aria-hidden="true">⌨️</span>
-          <span><strong>Yazılı görüşme</strong><br>
-            <span class="mode-sub">Soruları okuyun, yazarak ya da seçeneklere dokunarak cevaplayın.</span></span>
+        <button id="btn-start-text" class="mode-card secondary">
+          <span class="mode-icon"><svg class="icon"><use href="#i-keyboard"/></svg></span>
+          <span><strong>Yazılı görüşme</strong>
+            <span class="mode-sub">Soruları okuyun; yazarak ya da seçeneklere dokunarak cevaplayın.</span></span>
         </button>
       </div>
+      <p class="disclaimer">Bu uygulama bir <strong>farkındalık ve tarama aracıdır, tanı koymaz.</strong>
+         Acil bir sağlık sorununuz varsa 112'yi arayın.</p>
       <p class="muted small">Görüşme sırasında üstteki düğmelerle diğer moda geçebilir ya da görüşmeyi bitirebilirsiniz;
          sesli görüşmede "görüşmeyi bitir" demeniz de yeterlidir.</p>
       <p id="server-status" class="muted small" role="status"></p>
@@ -60,31 +83,37 @@
   </main>
   <footer id="composer" class="composer" hidden>
     <div id="chips" class="chips"></div>
+    <p id="mic-status" class="mic-status" role="status"></p>
     <div class="input-row">
-      <button id="btn-mic" class="mic" aria-label="Konuşarak cevap ver">🎤</button>
+      <button id="btn-mic" class="mic" aria-label="Konuşarak cevap ver">
+        <svg class="icon ic-mic"><use href="#i-mic"/></svg><svg class="icon ic-stop"><use href="#i-stop"/></svg></button>
       <form id="form-text" class="text-form">
         <input id="input-text" type="text" autocomplete="off" enterkeyhint="send"
                placeholder="Cevabınızı ya da sorunuzu yazın…" aria-label="Cevabınız">
-        <button type="submit" class="send" aria-label="Gönder">➤</button>
+        <button type="submit" class="send" aria-label="Gönder"><svg class="icon"><use href="#i-send"/></svg></button>
       </form>
     </div>
-    <p id="mic-status" class="muted small" role="status"></p>
   </footer>
 
-  <!-- 3) Sonuç -->
+  <!-- 3) Sonuç: önce ne yapmalı, sonra risk, sonra ayrıntılar -->
   <main id="view-result" class="view" hidden>
-    <section class="card result">
-      <h1>Değerlendirme sonucu</h1>
-      <div id="alarm" class="alarm" hidden>
-        <strong>Kısa sürede bir hekime başvurmanızı öneriyoruz.</strong>
-        <ul id="alarm-reasons"></ul>
+    <h1 class="page-title">Değerlendirme sonucu</h1>
+
+    <section id="action" class="card action">
+      <div class="card-head">
+        <span class="badge"><svg class="icon ic-alert"><use href="#i-alert"/></svg><svg class="icon ic-heart"><use href="#i-heart"/></svg></span>
+        <h2 id="action-title">Önerimiz</h2>
       </div>
-      <div class="score">
-        <div id="risk6y" class="score-number">–</div>
-        <div>
-          <div class="score-label">6 yıllık tahmini risk<br><span class="muted small">risk etkenlerinize göre</span></div>
-          <span id="band" class="band">–</span>
-        </div>
+      <ul id="alarm-reasons" class="reasons"></ul>
+      <p id="recommendation"></p>
+      <p id="symptom-note" class="muted" hidden></p>
+    </section>
+
+    <section class="card risk">
+      <p class="eyebrow">6 yıllık tahmini risk <span class="eyebrow-sub">· risk etkenlerinize göre</span></p>
+      <div class="risk-row">
+        <span id="risk6y" class="score-number">–</span>
+        <span id="band" class="band">–</span>
       </div>
       <div id="freq" class="freq" hidden>
         <p id="freq-title" class="freq-title"></p>
@@ -93,18 +122,24 @@
         <p class="muted small">* Aynı yaşta ve cinsiyette, sigara içmeyen ve risk etkeni olmayan biri.</p>
       </div>
       <p id="relative" class="context" hidden></p>
-      <p id="projection" class="context projection" hidden></p>
-      <p id="full-score" class="muted"></p>
-      <p id="screening" class="screening" hidden></p>
-      <p id="recommendation"></p>
-      <p class="disclaimer">Bu sonuç bir tarama ve farkındalık değerlendirmesidir; kesin tanı yerine geçmez.</p>
-      <div class="actions">
-        <button id="btn-report" class="primary">Doktor raporunu aç</button>
-        <button id="btn-transcript" class="secondary">Konuşma kaydını indir</button>
-        <button id="btn-ketem" class="secondary" disabled title="Yakında">En yakın KETEM (yakında)</button>
-        <button id="btn-restart" class="secondary">Yeni değerlendirme</button>
-      </div>
     </section>
+
+    <section id="projection-card" class="card note" hidden>
+      <p class="eyebrow">Sigarayı bırakırsanız</p>
+      <p id="projection"></p>
+    </section>
+
+    <section id="screening-card" class="card note" hidden>
+      <p class="eyebrow">Tarama uygunluğu</p>
+      <p id="screening"></p>
+    </section>
+
+    <div class="actions">
+      <button id="btn-report" class="primary with-icon"><svg class="icon"><use href="#i-file"/></svg>Doktor raporunu aç</button>
+      <button id="btn-transcript" class="secondary with-icon"><svg class="icon"><use href="#i-download"/></svg>Konuşma kaydını indir</button>
+      <button id="btn-restart" class="secondary with-icon"><svg class="icon"><use href="#i-refresh"/></svg>Yeni değerlendirme</button>
+    </div>
+    <p class="disclaimer">Bu sonuç bir tarama ve farkındalık değerlendirmesidir; kesin tanı yerine geçmez.</p>
   </main>
 
   <div id="toast" class="toast" role="alert" hidden></div>

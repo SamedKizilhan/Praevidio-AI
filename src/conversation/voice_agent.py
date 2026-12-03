@@ -411,6 +411,21 @@ STATIC_TTS_PROMPTS = [q for _, q in SYMPTOM_QUESTIONS] + [
 # Ajan
 # ──────────────────────────────────────────────
 
+def plain_reasons(reasons) -> list:
+    """Kısa sürede hekim gerekçeleri — hekim raporundaki kısa biçimden ("≥40 yaş ve 2 açıklanamayan semptom
+    (NICE NG12)") kullanıcının anlayacağı cümleye. Sesli özet ve sonuç ekranı aynı metni kullanır."""
+    import re
+    out = []
+    for r in reasons or []:
+        r = re.sub(r"≥40 yaş ve (\d+) açıklanamayan semptom", r"40 yaşın üzerindesiniz ve açıklanamayan \1 belirtiniz var", r)
+        r = r.replace("≥40 yaş, sigara öyküsü ve en az bir açıklanamayan semptom",
+                      "40 yaşın üzerindesiniz, sigara öykünüz ve en az bir açıklanamayan belirtiniz var")
+        r = r.replace("Hemoptizi (kan tükürme) — acil değerlendirme gerektiren alarm belirtisi",
+                      "Kan tükürme, kısa sürede hekim değerlendirmesi gerektiren bir belirtidir")
+        out.append(r.replace(" (NICE NG12)", "").replace(" (model tahmini)", ""))
+    return out
+
+
 def _tr_pct(x: float) -> str:
     """Türkçe yüzde: %10 altında iki ondalık (bant sınırında '%1,5 Düşük' karışıklığı olmasın)."""
     return (f"{x:.2f}" if x < 10 else f"{x:.1f}").replace(".", ",")
@@ -437,6 +452,7 @@ class ConversationAgent:
         self._last_q = ""         # en son sorulan soru (ara sorudan sonra tekrar sorulur)
         self.side_questions = []  # (soru, kullanıcının ara sorusu, ajanın yanıtı) — kayıt/analiz
         self.report_path = None   # run() sonunda: üretilen PDF/HTML rapor yolu
+        self._done = set()        # sorulmuş ya da cevabı bilinen adımlar (ilerleme çubuğu)
         if engine is not None:
             self.engine = engine
         else:
@@ -450,6 +466,19 @@ class ConversationAgent:
         # Sabit istemleri önceden seslendirip önbelleğe al → demo'da anında oynar,
         # Zoom/yavaş internet gecikmesi ve takılmalar ortadan kalkar.
         self.ch.prewarm(STATIC_TTS_PROMPTS)
+
+    def _checklist(self) -> list:
+        items = ["_opening", "AGE", "GENDER", "SMOKING", "_confirmed"] + [v for v, _ in SYMPTOM_QUESTIONS]
+        items += ["FAMILY_HISTORY", "ASBESTOS"] + ([] if self.model_version == "v2" else ["COPD"]) + ["AIR_POLLUTION"]
+        return items
+
+    def progress(self) -> float:
+        """Görüşmenin ne kadarı bitti (0–1): cevabı alınmış ya da sorulup geçilmiş adımların oranı. Açılış
+        cevabında çok şey söyleyen kullanıcıda çubuk o kadar ileriden başlar."""
+        if self.result is not None:
+            return 1.0
+        items = self._checklist()
+        return round(sum(1 for k in items if k in self._done or k in self.evidence) / len(items), 2)
 
     # Çıkarımdan taşınacak tüm anahtarlar (model + meta)
     _CARRY = ("AGE", "GENDER", "SMOKING", "FAMILY_HISTORY", "ASBESTOS", "AIR_POLLUTION",
@@ -645,6 +674,7 @@ class ConversationAgent:
 
         # Onay: yanlış anlaşılan yaş/cinsiyet/sigara bilgisi tüm skoru bozar → kısa teyit
         self.confirm_demographics()
+        self._done.update(("AGE", "GENDER", "SMOKING", "_confirmed"))
 
     # --- Stage 1b: Demografi onayı (düzeltme imkânı) ---
     _AGE_LBL = {0: "55 yaş altı", 1: "55-59 yaş", 2: "60-64 yaş", 3: "65-69 yaş", 4: "70 yaş ve üzeri"}
@@ -785,6 +815,7 @@ class ConversationAgent:
         güvenli biçimde çıkarılır (nlp.symptom_extractor.extract_open_answer). Çıkarılamayan her alan sonraki
         aşamalarda sorulur; hiçbir soru "söylenmiş olabilir" diye atlanmaz."""
         ans = self._heard_after(OPENING, OPENING_HINT, ["Şikâyetim yok"])
+        self._done.add("_opening")
         if not ans or is_skip(ans):
             return
         ext = extract_open_answer(ans, mode=self.nlp_mode)
@@ -815,6 +846,7 @@ class ConversationAgent:
                 ext = extract_symptoms(post_process_medical_terms(text), mode=self.nlp_mode)
                 return 1 if ext.get(_var) == 1 else None
             val = self._ask(question, parse, reask, hint)
+            self._done.add(var)
             if val is not None:
                 self.evidence[var] = val
             # belirsiz kalırsa: gözlenmemiş bırakılır (nötr — 0 varsaymıyoruz)
@@ -831,6 +863,7 @@ class ConversationAgent:
             if fam is not None:
                 self.evidence["FAMILY_HISTORY"] = fam
 
+        self._done.add("FAMILY_HISTORY")
         if "ASBESTOS" not in self.evidence:
             asb = self._ask("Şu meslek gruplarından birinde uzun süre çalıştınız mı: "
                             "inşaat, yıkım, tersane, maden, yalıtım, oto tamir, "
@@ -838,6 +871,7 @@ class ConversationAgent:
             if asb is not None:
                 self.evidence["ASBESTOS"] = asb
 
+        self._done.add("ASBESTOS")
         # KOAH / kronik bronşit tanısı (yalnız v3 modelinde düğüm var)
         if self.model_version == "v2":
             self.evidence.pop("COPD", None)
@@ -847,6 +881,7 @@ class ConversationAgent:
             if copd is not None:
                 self.evidence["COPD"] = copd
 
+        self._done.add("COPD")
         # Hava kirliliği — il bazlı (tanınan bir il gelene kadar tekrar sor)
         if "AIR_POLLUTION" not in self.evidence:
             prov = self._ask(
@@ -867,6 +902,7 @@ class ConversationAgent:
         result = self.engine.predict_risk(self.evidence)
         score = result["risk_score"]
         level = result["risk_level_tr"]
+        result["urgent_reasons_plain_tr"] = plain_reasons(result.get("urgent_reasons_tr"))
 
         # Açıklanabilir özet (yumuşak dil — korkutmadan taramaya yönlendir)
         if result.get("model_version") == "v3":
@@ -881,14 +917,7 @@ class ConversationAgent:
                 summary += result["projection"]["message_tr"].replace("%", "yüzde ") + " "
             sa = result.get("symptom_assessment") or {}
             if result.get("urgent_assessment"):
-                import re as _re
-                spoken = [_re.sub(r"≥40 yaş ve (\d+) açıklanamayan semptom",
-                                  r"40 yaşın üzerindesiniz ve açıklanamayan \1 belirtiniz var", r)
-                          .replace("≥40 yaş, sigara öyküsü ve en az bir açıklanamayan semptom",
-                                   "40 yaşın üzerindesiniz, sigara öykünüz ve en az bir açıklanamayan belirtiniz var")
-                          .replace(" (NICE NG12)", "").replace(" (model tahmini)", "")
-                          for r in (result.get("urgent_reasons_tr") or [])]
-                summary += "Belirtileriniz için önemli bir not: " + "; ".join(spoken) + ". "
+                summary += "Belirtileriniz için önemli bir not: " + "; ".join(result["urgent_reasons_plain_tr"]) + ". "
             elif sa.get("level") == "low" and sa.get("message_tr"):
                 summary += sa["message_tr"] + " "
             # (alarm varsa recommendation_tr zaten acil sevk dilinde — tekrar edilmez)

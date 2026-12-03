@@ -22,14 +22,37 @@ const S = {                                    // istemci durumu
 function loadPref(k, d) { try { const v = localStorage.getItem("pv-" + k); return v === null ? d : v === "1"; } catch { return d; } }
 function savePref(k, v) { try { localStorage.setItem("pv-" + k, v ? "1" : "0"); } catch { /* özel mod */ } }
 function loadMode() { try { return localStorage.getItem("pv-mode") === "text" ? "text" : "voice"; } catch { return "voice"; } }
+function icon(name) {                          // index.html içindeki <symbol id="i-…"> simgelerinden biri
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "icon"); svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", "#i-" + name); svg.appendChild(use);
+  return svg;
+}
 function setMode(m) {
   S.mode = m; try { localStorage.setItem("pv-mode", m); } catch { /* özel mod */ }
   document.body.classList.toggle("mode-voice", m === "voice");
   document.body.classList.toggle("mode-text", m === "text");
-  const b = $("btn-mode");
-  b.textContent = m === "voice" ? "⌨️ Yazılıya geç" : "🎤 Sesliye geç";
+  const b = $("btn-mode"), label = document.createElement("span");     // düğme, GEÇİLECEK modu gösterir
+  label.textContent = m === "voice" ? "Yazılı" : "Sesli";
+  b.replaceChildren(icon(m === "voice" ? "keyboard" : "mic"), label);
   b.setAttribute("aria-label", m === "voice" ? "Yazılı görüşmeye geç" : "Sesli görüşmeye geç");
-  $("mic-status").textContent = m === "voice" ? "Anlamadığınız bir şey olursa sorabilirsiniz." : "";
+  voice("idle");
+}
+// Sesli modda mikrofonun üstündeki durum satırı: kullanıcı sıranın kimde olduğunu her an görür.
+const VOICE_TEXT = {
+  idle: "Konuşmak için mikrofona dokunun.",
+  speaking: "Soruyu okuyorum… Beklemeden cevaplamak için mikrofona ya da bir seçeneğe dokunabilirsiniz.",
+  listening: "Dinliyorum… Bitirince susmanız yeterli.",
+  thinking: "Cevabınızı değerlendiriyorum…",
+};
+function voice(state, text) {
+  document.body.dataset.voice = state;
+  $("mic-status").textContent = S.mode === "voice" ? (text || VOICE_TEXT[state] || "") : "";
+}
+function setProgress(p) {
+  const v = Math.round(Math.max(0, Math.min(1, Number(p) || 0)) * 100);
+  $("progress-bar").style.width = v + "%"; $("progress").setAttribute("aria-valuenow", String(v));
 }
 const micSupported = () => window.isSecureContext && navigator.mediaDevices && window.MediaRecorder;
 function pct(n) {                              // %10 altında iki ondalık: bant sınırında "%1,49 Düşük" net okunur
@@ -38,10 +61,14 @@ function pct(n) {                              // %10 altında iki ondalık: ban
 }
 function show(view) {
   for (const v of ["welcome", "chat", "result"]) $("view-" + v).hidden = v !== view;
-  $("composer").hidden = view !== "chat"; $("btn-mode").hidden = view !== "chat"; $("btn-end").hidden = view !== "chat";
+  for (const id of ["composer", "btn-mode", "btn-end", "progress"]) $(id).hidden = view !== "chat";
 }
 function toast(msg, ms = 4000) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), ms); }
-function setBusy(b) { S.busy = b; $("composer").classList.toggle("busy", b); $("typing").hidden = !b; if (b) scrollDown(); }
+function hideToast() { const t = $("toast"); clearTimeout(t._h); t.hidden = true; }
+function setBusy(b) {
+  S.busy = b; $("composer").classList.toggle("busy", b); $("typing").hidden = !b;
+  if (b) { voice("thinking"); scrollDown(); }
+}
 function scrollDown() { requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })); }
 
 async function api(path, opts = {}) {
@@ -61,7 +88,7 @@ function addMessage(role, text, audioUrl) {
   el.textContent = text;
   if (audioUrl) {
     const b = document.createElement("button");
-    b.className = "replay"; b.textContent = "🔈"; b.setAttribute("aria-label", "Tekrar dinle");
+    b.className = "replay"; b.type = "button"; b.appendChild(icon("volume")); b.setAttribute("aria-label", "Tekrar dinle");
     b.onclick = () => { stopAudio(); enqueueAudio([audioUrl], true); };
     el.appendChild(b);
   }
@@ -78,8 +105,8 @@ function playNext() {
   return new Promise((resolve) => {
     const step = () => {
       const url = S.audioQueue.shift();
-      if (!url) { S.playing = false; return resolve(); }
-      S.playing = true;
+      if (!url) { S.playing = false; if (document.body.dataset.voice === "speaking") voice("idle"); return resolve(); }
+      S.playing = true; voice("speaking");
       const p = $("player");
       p.onended = step; p.onerror = step;
       p.src = url;
@@ -89,7 +116,10 @@ function playNext() {
     step();
   });
 }
-function stopAudio() { S.audioQueue = []; const p = $("player"); p.pause(); p.onended = null; S.playing = false; }
+function stopAudio() {
+  S.audioQueue = []; const p = $("player"); p.pause(); p.onended = null; S.playing = false;
+  if (document.body.dataset.voice === "speaking") voice("idle");
+}
 
 function renderChips(options) {
   const box = $("chips"); box.innerHTML = "";
@@ -107,11 +137,12 @@ function renderChips(options) {
 async function handleTurn(data) {
   if (data.session_id && data.session_id !== S.sid) return;      // bitirilmiş/eski oturumun geciken cevabı
   S.status = data.status; S.hint = data.hint || "";
+  if (data.progress !== undefined) setProgress(data.progress);
   if (data.heard !== undefined && data.heard !== null) addMessage("user", data.heard || "(anlaşılamadı)");
   const urls = [];
   for (const m of data.messages || []) { addMessage("agent", m.text, m.audio_url); urls.push(m.audio_url); }
   renderChips(data.status === "awaiting_input" ? data.options : []);
-  setBusy(false);
+  setBusy(false); voice("idle");
 
   if (data.status === "finished") {
     S.result = data.result;
@@ -151,7 +182,7 @@ async function startSession(mode) {
   try {
     const body = { model: CFG.model, tts: true, client: "pwa-" + mode };
     if (CFG.nlp) body.nlp_mode = CFG.nlp;
-    $("messages").innerHTML = "";
+    $("messages").innerHTML = ""; hideToast(); setProgress(0);
     show("chat"); setBusy(true);
     S.sid = null;
     const data = await api("/sessions", { method: "POST", json: body });
@@ -172,7 +203,7 @@ async function sendText(text) {
   addMessage("user", text);
   setBusy(true);
   try { await handleTurn(await api(`/sessions/${S.sid}/turn`, { method: "POST", json: { text } })); }
-  catch (e) { setBusy(false); toast("Gönderilemedi: " + e.message); }
+  catch (e) { setBusy(false); voice("idle"); toast("Gönderilemedi: " + e.message); }
 }
 
 async function sendAudio(blob, ext) {
@@ -180,7 +211,7 @@ async function sendAudio(blob, ext) {
   const fd = new FormData();
   fd.append("file", blob, "cevap." + ext);
   try { await handleTurn(await api(`/sessions/${S.sid}/turn-audio`, { method: "POST", body: fd })); }
-  catch (e) { setBusy(false); toast("Ses gönderilemedi: " + e.message + " — seçeneklere dokunabilir ya da yazılıya geçebilirsiniz.", 6000); }
+  catch (e) { setBusy(false); voice("idle"); toast("Ses gönderilemedi: " + e.message + " — seçeneklere dokunabilir ya da yazılıya geçebilirsiniz.", 6000); }
 }
 
 // ───────── ses kaydı (susunca otomatik durur) ─────────
@@ -254,7 +285,8 @@ async function startRecording(auto = false) {
     clearInterval(timer);
     try { src.disconnect(); an.disconnect(); mute.disconnect(); } catch { /* zaten kopuk */ }
     S.recording = false; $("btn-mic").classList.remove("recording");
-    $("mic-status").textContent = S.mode === "voice" ? "Konuşmak için mikrofona dokunun." : "";
+    $("btn-mic").setAttribute("aria-label", "Konuşarak cevap ver");
+    voice("idle");
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     rec.onstop = () => {
       const blob = new Blob(chunks, { type: rec.mimeType || mime || "audio/webm" });
@@ -283,13 +315,13 @@ async function startRecording(auto = false) {
     if (now - t0 < 300) { noise += rms; nSamples++; return; }
     if (!blind && now - t0 > 1500 && maxRms < 0.0008) {       // ölçüm çalışmıyor → elle durdurma moduna geç
       blind = true;
-      $("mic-status").textContent = "Dinliyorum… Bitirince mikrofona dokunun.";
+      voice("listening", "Dinliyorum… Bitirince mikrofona dokunun.");
     }
     // Gürültü bastırmalı mikrofonda sessizlik de ~0 okunur: kullanıcı ilk 1,5 sn sustuysa "kör" sanılıyordu ve
     // otomatik durma kapanıyordu (3 Ara 2026, Mac/Chrome). Sonradan gerçek bir düzey görülürse ölçüm çalışıyordur.
     if (blind && rms > VAD.minLevel) {
       blind = false; spoke = true; lastVoice = now;
-      $("mic-status").textContent = "Dinliyorum… Bitirince susmanız yeterli (ya da mikrofona dokunun).";
+      voice("listening");
     }
     if (blind) { if (now - t0 > VAD.blindMaxMs) finish(false); return; }
     thr = Math.max(VAD.minLevel, (nSamples ? noise / nSamples : 0) * 2.5);
@@ -303,7 +335,8 @@ async function startRecording(auto = false) {
   S.stopRecording = () => finish(false);
   S.cancelRecording = () => finish(true, true);
   $("btn-mic").classList.add("recording");
-  $("mic-status").textContent = "Dinliyorum… Bitirince susmanız yeterli (ya da mikrofona dokunun).";
+  $("btn-mic").setAttribute("aria-label", "Kaydı bitir");
+  voice("listening");
   rec.start();                                   // dilimsiz: Safari'de tek, bütün bir mp4 üretir
 }
 
@@ -316,37 +349,46 @@ function bandOf(r) {
   const lvl = r.risk_level_factors || "moderate";
   return { cls: lvl === "low" ? "below" : lvl, label: r.risk_level_factors_display_tr || r.risk_level_factors_tr || "" };
 }
+function setText(id, txt, box) {               // boş metin → öğeyi (ya da verilen kartı) gizle
+  $(id).textContent = txt || ""; $(box || id).hidden = !txt;
+}
 function renderResult(r) {
   if (!r) return;
-  const main = r.risk_6y_factors ?? r.risk_score;
-  $("risk6y").textContent = pct(main);
+  // 1) Ne yapmalı: kısa sürede hekim gerekiyorsa kırmızı kart ve gerekçeler; değilse öneri.
+  const urgent = r.urgent_assessment ?? (r.alarm && r.alarm.level === "urgent");
+  const reasons = (r.urgent_reasons_plain_tr && r.urgent_reasons_plain_tr.length) ? r.urgent_reasons_plain_tr
+    : (r.urgent_reasons_tr && r.urgent_reasons_tr.length) ? r.urgent_reasons_tr : ((r.alarm && r.alarm.reasons_tr) || []);
+  $("action").classList.toggle("urgent", !!urgent);
+  $("action-title").textContent = urgent ? "Kısa sürede bir hekime başvurun" : "Önerimiz";
+  const list = $("alarm-reasons"); list.replaceChildren();
+  if (urgent) for (const x of reasons) { const li = document.createElement("li"); li.textContent = x; list.appendChild(li); }
+  // "tanı koymaz" uyarısı sayfanın altında zaten duruyor → öneri metninde tekrar etme
+  $("recommendation").textContent = (r.recommendation_tr || "").replace(" Bu bir tarama aracıdır, tanı koymaz.", "");
+  setText("symptom-note", (!urgent && r.symptom_level === "low" && r.symptom_message_tr) ? r.symptom_message_tr : "");
+
+  // 2) 6 yıllık risk: sayı + bant; küçük yüzde önemsiz görünmesin diye aynı paydada "siz / yaşıtınız" çubukları
+  $("risk6y").textContent = pct(r.risk_6y_factors ?? r.risk_score);
   const b = bandOf(r); const band = $("band");
   band.textContent = b.label; band.className = "band " + b.cls;
-  // Doğal sıklık: küçük yüzde önemsiz görünmesin → aynı paydada "siz / yaşıtınız" (çubuk + sayı) ve açıklama cümlesi
   const nf = (v) => Number(v).toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 1 : 0 });
   const hasFreq = r.frequency_per && r.frequency_you !== null && r.frequency_you !== undefined && r.relative_risk_peers >= 1.5;
   $("freq").hidden = !hasFreq;
   if (hasFreq) {
-    $("freq-title").textContent = `Önümüzdeki 6 yılda ${nf(r.frequency_per)} kişide beklenen tanı sayısı`;
+    $("freq-title").textContent = `Önümüzdeki 6 yılda, ${nf(r.frequency_per)} kişiden kaçının tanı alması beklenir?`;
     $("freq-you").textContent = nf(r.frequency_you); $("freq-peer").textContent = nf(r.frequency_peer);
     $("freq-bar-you").style.width = "100%";
     $("freq-bar-peer").style.width = Math.max(1, Math.min(100, (r.frequency_peer / r.frequency_you) * 100)) + "%";
   }
-  for (const [id, txt] of [["relative", r.frequency_message_tr || r.relative_message_tr], ["projection", r.projection_message_tr]]) {
-    $(id).textContent = txt || ""; $(id).hidden = !txt;
-  }
-  // Belirti katmanı: tam skor artık bantlanmaz. Acilse gerekçeler alarm kutusunda, değilse belirti notu ayrı satırda.
-  const fs = $("full-score");
-  const urgent = r.urgent_assessment ?? (r.alarm && r.alarm.level === "urgent");
-  const reasons = (r.urgent_reasons_tr && r.urgent_reasons_tr.length) ? r.urgent_reasons_tr : ((r.alarm && r.alarm.reasons_tr) || []);
-  fs.textContent = (!urgent && r.symptom_level === "low" && r.symptom_message_tr) ? r.symptom_message_tr : "";
-  $("alarm").hidden = !urgent;
-  $("alarm-reasons").innerHTML = "";
-  if (urgent) for (const x of reasons) { const li = document.createElement("li"); li.textContent = x; $("alarm-reasons").appendChild(li); }
-  const sc = $("screening");
-  if (r.screening && r.screening.eligible === true) { sc.hidden = false; sc.textContent = "✓ " + (r.screening.message_tr || "Düşük doz BT taraması için uygun görünüyorsunuz."); }
-  else sc.hidden = true;
-  $("recommendation").textContent = r.recommendation_tr || "";
+  // Çubuklar sayıları zaten veriyor → altına yalnız tek cümlelik karşılaştırma ("… yaklaşık 24 kat")
+  setText("relative", r.relative_message_tr ? "Riskiniz: " + r.relative_message_tr.charAt(0).toLowerCase() + r.relative_message_tr.slice(1) : "");
+
+  // 3) Ayrıntılar: yalnız söyleyecek bir şey varsa
+  setText("projection", r.projection_message_tr, "projection-card");
+  // Risk yüzdesi eşiğin altında ama yaş + sigara ölçütü taramaya uygun olabilir: iki cümle çelişkili okunmasın
+  let scr = (r.screening && r.screening.eligible === true)
+    ? (r.screening.message_tr || "Yaşınız ve sigara öykünüz düşük doz akciğer tomografisiyle tarama ölçütlerini karşılıyor.") : "";
+  if (scr && b.cls === "below") scr = "Risk yüzdeniz eşiğin altında olsa da " + scr.charAt(0).toLowerCase() + scr.slice(1);
+  setText("screening", scr, "screening-card");
   $("btn-report").disabled = !r.report_url;
 }
 
@@ -385,7 +427,7 @@ async function endSession() {                    // üstteki "Bitir" düğmesi
 function restart() {
   cancelRecording(); stopAudio(); releaseMic();
   Object.assign(S, { sid: null, status: null, hint: "", result: null, recording: false });
-  $("messages").innerHTML = ""; $("chips").innerHTML = "";
+  $("messages").innerHTML = ""; $("chips").innerHTML = ""; setProgress(0);
   show("welcome");
 }
 
@@ -409,9 +451,9 @@ $("form-text").onsubmit = (e) => { e.preventDefault(); const i = $("input-text")
 setMode(S.mode);
 
 api("/health").then((h) => {
-  $("server-status").textContent = `Sunucu hazır · model ${CFG.model} · ${CFG.nlp || h.default_nlp_mode} modu`;
+  if (params.has("debug")) $("server-status").textContent = `Sunucu hazır · model ${CFG.model} · ${CFG.nlp || h.default_nlp_mode} modu`;
 }).catch(() => {
-  $("server-status").textContent = "Sunucuya ulaşılamıyor.";
+  $("server-status").textContent = "Sunucuya şu an ulaşılamıyor. Lütfen biraz sonra tekrar deneyin.";
   for (const id of ["btn-start-voice", "btn-start-text"]) $(id).disabled = true;
 });
 

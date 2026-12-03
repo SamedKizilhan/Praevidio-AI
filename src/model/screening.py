@@ -80,10 +80,11 @@ def assess_screening_eligibility(ev: dict) -> dict:
                        f"Smoking history ({pack_years:.0f} pack-years) is below the 20 pack-year threshold.")
 
     # --- Tüm kriterler sağlandı ---
-    qd = "halen içici" if smoking == 1 else (f"bırakalı {years_quit} yıl" if years_quit is not None else "eski içici")
+    qd = ("halen içiyorsunuz" if smoking == 1
+          else (f"{years_quit} yıl önce bıraktınız" if years_quit is not None else "bıraktınız"))
     return _result(True,
-                   f"Yaş {age}, {pack_years:.0f} paket-yıl, {qd}: LDCT taraması için ADAYSINIZ. "
-                   f"Belirtiniz olmasa dahi hekiminizle düşük doz akciğer tomografisini görüşün.",
+                   f"Yaşınız ({age}) ve sigara öykünüz ({pack_years:.0f} paket-yıl, {qd}) düşük doz akciğer "
+                   f"tomografisiyle tarama ölçütlerini karşılıyor. Belirtiniz olmasa bile bu taramayı hekiminizle görüşün.",
                    f"Age {age}, {pack_years:.0f} pack-years: you are a CANDIDATE for LDCT screening. "
                    f"Even without symptoms, discuss low-dose CT with your physician.")
 

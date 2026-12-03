@@ -140,6 +140,7 @@ class Result(BaseModel):
     symptom_message_tr: Optional[str] = None
     urgent_assessment: Optional[bool] = Field(None, description="Kısa sürede hekim (NICE kuralı / belirti katmanı / hemoptizi)")
     urgent_reasons_tr: List[str] = []
+    urgent_reasons_plain_tr: List[str] = Field(default_factory=list, description="Aynı gerekçeler, kullanıcı diliyle (ekran ve sesli özet)")
     plcom2012_6y: Optional[float] = None
     alarm: Optional[Alarm] = None
     screening: Optional[Screening] = None
@@ -153,6 +154,7 @@ class TurnOut(BaseModel):
     messages: List[Message]
     hint: str = Field("", description="Beklenen cevap için ipucu (STT bağlamı)")
     options: List[str] = Field(default_factory=list, description="Bu soruya hazır cevaplar (istemcide düğme)")
+    progress: float = Field(0.0, description="Görüşmenin tamamlanan kısmı, 0–1 (istemcide ilerleme çubuğu)")
     heard: Optional[str] = Field(None, description="Ses turunda STT'nin anladığı metin")
     result: Optional[Result] = None
     error: Optional[str] = None
@@ -203,6 +205,7 @@ def _result(sess: Session) -> Optional[Result]:
         symptom_message_tr=(r.get("symptom_assessment") or {}).get("message_tr"),
         urgent_assessment=r.get("urgent_assessment"),
         urgent_reasons_tr=r.get("urgent_reasons_tr") or [],
+        urgent_reasons_plain_tr=r.get("urgent_reasons_plain_tr") or [],
         plcom2012_6y=(float(bm["risk_6y"]) if bm.get("applicable") else None),
         alarm=(Alarm(level=alarm["level"], reasons_tr=alarm.get("reasons_tr", []),
                      message_tr=alarm.get("message_tr", "")) if alarm else None),
@@ -217,7 +220,7 @@ def _turn_out(sess: Session, msgs: list, heard: Optional[str] = None) -> TurnOut
     return TurnOut(session_id=sess.id, status=sess.status, messages=_messages(sess, msgs),
                    hint=sess.channel.hint if sess.status == "awaiting_input" else "",
                    options=list(sess.channel.options) if sess.status == "awaiting_input" else [],
-                   heard=heard, result=_result(sess) if sess.status == "finished" else None,
+                   progress=sess.agent.progress(), heard=heard, result=_result(sess) if sess.status == "finished" else None,
                    error=sess.error or None)
 
 

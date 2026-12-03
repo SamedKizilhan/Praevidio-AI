@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from api import server  # noqa: E402
 from conversation import clarify  # noqa: E402
-from conversation.voice_agent import GOODBYE, is_skip, is_stop_request, parse_yes_no  # noqa: E402
+from conversation.voice_agent import GOODBYE, is_skip, is_stop_request, parse_yes_no, plain_reasons  # noqa: E402
 from stt.whisper_stt import _echoes_prompt  # noqa: E402
 
 SMOKE_HINT = ("Akciğer kanseri risk anketi. Terimler: öksürük, balgam, kan tükürme, hemoptizi, nefes darlığı, "
@@ -292,3 +292,70 @@ def test_quick_reply_options_follow_the_question(client):
     out = turn("Evet")
     assert out["messages"][-1]["text"].endswith("öksürük şikâyetiniz var mı?")
     assert out["options"] == ["Evet", "Hayır", "Bilmiyorum"]
+
+
+# ───────── result page and progress bar (interface pass, December 2026) ─────────
+def test_progress_grows_with_every_step_and_ends_at_one(client):
+    out = client.post("/sessions", json={"nlp_mode": "keyword"}).json()
+    sid = out["session_id"]
+    turn = lambda t: client.post(f"/sessions/{sid}/turn", json={"text": t}).json()
+    seen = [out["progress"]]
+    for answer in ["şikâyetim yok", "62 yaşındayım erkeğim", "günde bir paket 30 yıldır içiyorum", "evet",
+                   "hayır", "bilmiyorum", "hayır", "hayır", "hayır", "hayır", "hayır",      # seven symptoms
+                   "hayır", "hayır", "hayır", "İzmir"]:
+        out = turn(answer)
+        seen.append(out["progress"])
+    assert out["status"] == "finished"
+    assert seen[0] == 0 and seen[-1] == 1
+    assert seen == sorted(seen) and all(0 <= p <= 1 for p in seen)
+    assert seen[5] > seen[4] and seen[6] > seen[5]                 # a skipped ("bilmiyorum") question still counts
+
+
+def test_progress_starts_ahead_when_the_opening_answer_says_a_lot(client):
+    _, short = _start(client, opening=None)
+    _, long = _start(client, opening=None)
+    assert long("38 yaşındayım, erkek. 15 senedir günde bir paket sigara içiyorum, öksürüyorum. "
+                "Babam akciğer kanserinden öldü.")["progress"] > short("şikâyetim yok")["progress"]
+
+
+@pytest.mark.parametrize("reason,plain", [
+    ("≥40 yaş ve 2 açıklanamayan semptom (NICE NG12)", "40 yaşın üzerindesiniz ve açıklanamayan 2 belirtiniz var"),
+    ("≥40 yaş, sigara öyküsü ve en az bir açıklanamayan semptom (NICE NG12)",
+     "40 yaşın üzerindesiniz, sigara öykünüz ve en az bir açıklanamayan belirtiniz var"),
+    ("Hemoptizi (kan tükürme) — acil değerlendirme gerektiren alarm belirtisi",
+     "Kan tükürme, kısa sürede hekim değerlendirmesi gerektiren bir belirtidir"),
+    ("Belirti tablonuz, hekimlerin kısa sürede değerlendirme önerdiği düzeyin üzerinde (model tahmini)",
+     "Belirti tablonuz, hekimlerin kısa sürede değerlendirme önerdiği düzeyin üzerinde"),
+])
+def test_urgent_reasons_in_plain_words(reason, plain):
+    assert plain_reasons([reason]) == [plain]
+
+
+def test_result_gives_plain_reasons_and_the_summary_speaks_them(client):
+    _, turn = _start(client, opening="sürekli öksürüyorum ve nefes darlığım var")
+    out = None
+    for answer in ["62 yaşındayım erkeğim", "günde bir paket 30 yıldır içiyorum", "evet",
+                   "hayır", "hayır", "hayır", "hayır", "hayır", "hayır", "hayır", "hayır", "İzmir"]:
+        out = turn(answer)
+    assert out["status"] == "finished"
+    res = out["result"]
+    assert res["urgent_assessment"] is True and res["urgent_reasons_plain_tr"]
+    assert len(res["urgent_reasons_plain_tr"]) == len(res["urgent_reasons_tr"])
+    for plain in res["urgent_reasons_plain_tr"]:
+        assert "≥" not in plain and "NICE" not in plain and "semptom" not in plain
+        assert plain in _said(out)                                  # the spoken summary uses the same sentences
+    msg = res["screening"]["message_tr"]                            # 62, 30 pack-years, current smoker: eligible
+    assert res["screening"]["eligible"] is True and "LDCT" not in msg and "ADAY" not in msg
+    assert "tarama ölçütlerini karşılıyor" in msg and "30 paket-yıl" in msg
+
+
+def test_interface_ids_used_by_the_script_exist_in_the_page():
+    import re
+    web = ROOT / "src" / "web"
+    page, script = (web / "index.html").read_text(encoding="utf-8"), (web / "app.js").read_text(encoding="utf-8")
+    ids = set(re.findall(r'\$\("([a-z0-9-]+)"\)', script))
+    missing = sorted(i for i in ids if f'id="{i}"' not in page)
+    assert not missing, missing
+    icons = set(re.findall(r'icon\("([a-z]+)"\)', script)) | {"keyboard", "mic"}
+    assert all(f'id="i-{i}"' in page for i in icons)
+    assert not re.search(r"[\U0001F300-\U0001FAFF☀-➿]", page + script)    # one icon set, no emoji
