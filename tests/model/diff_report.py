@@ -135,8 +135,8 @@ def main():
                     f"{a['risk_score']:.2f} {LV[a['risk_level']]} | **{b['risk_score']:.2f} {LV[b['risk_level']]}** | "
                     f"{b['plcom2012_6y'] if b['plcom2012_6y'] is not None else 'n/a'} | {al} |")
     L = [INTRO,
-         "Profile prefixes: S = `scenarios.json`, P = probe cases of the model comparison (Findings 1–4), E = expert "
-         "cases. Values are per cent. Bands use the cut-offs in force when the fix was made: low below 1.5 %, moderate "
+         "Profile prefixes: S = `scenarios.json`, P = probe cases of the model comparison (Findings 1–4), E = the ten "
+         "expert cases of the November set (the current set of twenty was drawn up later). Values are per cent. Bands use the cut-offs in force when the fix was made: low below 1.5 %, moderate "
          "1.5–5 %, high 5 % or more. The same cut-offs were applied to the full score at the time; the full score is no "
          "longer banded. \"NICE alert\" is the NICE NG12 rule under v3.1.", "",
          "| Profile | 6y v3.0 | 6y v3.1 | Full v3.0 | Full v3.1 | PLCOm2012 | NICE alert |",

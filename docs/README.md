@@ -28,7 +28,7 @@ Read in this order to follow how the model developed.
 
 | Location | Content |
 | --- | --- |
-| [`../tests/expert_validation/`](../tests/expert_validation/) | Ten cases, the form for the chest physician (Turkish), the model answer key and the analysis script |
+| [`../tests/expert_validation/`](../tests/expert_validation/) | Twenty cases, the form for the chest physician (Turkish), the model answer key and the analysis script |
 | [`../tests/usability/`](../tests/usability/) | Usability protocol, SUS-TR questionnaire (Turkish) and scoring |
 | [`../tests/conversations/`](../tests/conversations/) | Recorded conversations replayed as regression tests |
 | [`../tests/model/`](../tests/model/) | Regression baseline and plausibility tests of the model |

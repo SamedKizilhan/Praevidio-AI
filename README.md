@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?style=flat&logo=fastapi&logoColor=white)
 ![pgmpy](https://img.shields.io/badge/pgmpy-Bayesian_network-orange?style=flat)
-![Tests](https://img.shields.io/badge/tests-174_passing-brightgreen?style=flat)
+![Tests](https://img.shields.io/badge/tests-175_passing-brightgreen?style=flat)
 ![License](https://img.shields.io/badge/License-AGPL_v3-blue.svg)
 
 Praevidio AI interviews a person in Turkish, by voice or text, about age, smoking, symptoms and other risk factors.
@@ -91,7 +91,7 @@ Every score of every scenario under the three versions is in
 
 ## Validation
 
-- **174 automated tests** (`tests/model`, `tests/api`, `tests/conversations`), none of which call a paid API.
+- **175 automated tests** (`tests/model`, `tests/api`, `tests/conversations`), none of which call a paid API.
 - **Clinical plausibility.** All 127 symptom combinations, on several base profiles, stay inside bounds derived
   from the positive predictive values of Hamilton et al. 2005; v3.0 broke them 270 times, v3.1 never does.
 - **External references.** The 6-year layer is checked against PLCOm2012 and Wakelee 2007, the symptom
@@ -103,7 +103,7 @@ Every score of every scenario under the three versions is in
 - **Risk-factor layer on NLST** (spring evaluation, hold-out of 16,036): AUC 0.65, calibration slope 1.00,
   expected calibration error 0.002. Accuracy and F1 are not reported, because the output is a risk and not a
   class.
-- **In progress (December 2026).** Blind comparison with a chest physician on ten cases
+- **In progress (December 2026).** Blind comparison with a chest physician on twenty cases
   (`tests/expert_validation/`) and a usability study with the Turkish System Usability Scale
   (`tests/usability/`).
 
@@ -176,7 +176,7 @@ Praevidio-AI/
 │   ├── api/                  End-to-end API tests and side-question tests
 │   ├── conversations/        Recorded conversations replayed as regression tests
 │   ├── test_scenarios/       21 scenarios and the three-version comparison
-│   ├── expert_validation/    Ten cases, expert form, model answer key, analysis
+│   ├── expert_validation/    Twenty cases, expert form, model answer key, analysis
 │   └── usability/            SUS-TR protocol, questionnaire and scoring
 ├── docs/                     Design notes, parameters, generated reports (see below)
 ├── data/

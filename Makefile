@@ -28,7 +28,7 @@ help:  ## List the commands
 	@echo "  make v31-diff         v3.0 to v3.1 change per profile -> docs/model_v3_1_calibration_fix.md"
 	@echo "  make nhanes-download  Download the NHANES 2007-12 files"
 	@echo "  make nhanes           Symptom baselines without cancer -> docs/nhanes_symptom_baselines.md"
-	@echo "  make expert           Expert form (10 cases) and model answer key"
+	@echo "  make expert           Expert form (20 cases) and model answer key"
 	@echo "  make expert-analyze   Expert answers against the models -> expert_comparison.md"
 	@echo "  make sus              Score the SUS-TR questionnaire -> tests/usability/sus_results.md"
 	@echo "  make eval             Discrimination, calibration and decision-curve metrics on NLST"
@@ -91,7 +91,7 @@ demo:  ## Batch pipeline on prepared clinical scenarios
 scenarios:  ## v2 golden scenarios and controlled pairs -> docs/history/v2_scenario_report.md
 	$(PY) tests/test_scenarios/run_scenarios.py
 
-expert:  ## Expert validation: 10 cases -> prediction form and model answer key
+expert:  ## Expert validation: 20 cases -> prediction form and model answer key
 	$(PY) tests/expert_validation/run_expert_validation.py
 
 expert-analyze:  ## Compare the expert's answers (expert_answers.csv) with v2 and v3

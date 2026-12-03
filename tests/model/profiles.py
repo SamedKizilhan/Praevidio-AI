@@ -5,7 +5,10 @@ Model regresyon/klinik makullük testlerinin ortak profil kümesi.
 
   * scenarios.json (demo + kontrollü A/B çiftleri)
   * compare_v2_v3.py PROBES (Bulgu 1–4 sınama vakaları)
-  * uzman doğrulama vakaları (E1–E10)
+  * uzman doğrulama vakalarının Kasım 2026 kümesi (E1–E10; frozen_expert_profiles.json — dondurulmuş)
+
+Güncel uzman kümesi (V1–V20, tests/expert_validation/scenarios.json) regresyon tabanına dahil değildir;
+expert_cases() ile ayrıca alınır.
 
 Hepsi tek sözlükte: {profil_id: evidence}. Kimlikler kaynağa göre önekli (S:, P:, E:).
 """
@@ -27,9 +30,16 @@ def all_profiles() -> dict:
     from compare_v2_v3 import PROBES
     for pid, _, ev in PROBES:
         out[f"P:{pid}"] = ev
-    for s in json.loads((ROOT / "tests/expert_validation/scenarios.json").read_text(encoding="utf-8"))["scenarios"]:
-        out[f"E:{s['id']}"] = s["evidence"]
+    frozen = json.loads(Path(__file__).with_name("frozen_expert_profiles.json").read_text(encoding="utf-8"))
+    for eid, ev in frozen["profiles"].items():
+        out[f"E:{eid}"] = ev
     return out
+
+
+def expert_cases() -> dict:
+    """Current expert validation set (V1–V20); not part of the frozen v3.0 baseline."""
+    data = json.loads((ROOT / "tests/expert_validation/scenarios.json").read_text(encoding="utf-8"))
+    return {f"V:{s['id']}": s["evidence"] for s in data["scenarios"]}
 
 
 def summarize(res: dict) -> dict:

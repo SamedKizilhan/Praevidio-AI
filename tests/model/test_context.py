@@ -6,7 +6,7 @@ Sayılar ve bantlar değişmez (test_baseline.py); burada yalnız yeni alanları
 """
 import pytest
 
-from profiles import all_profiles
+from profiles import all_profiles, expert_cases
 
 WOMAN_35 = {"AGE": 0, "_age_exact": 35, "GENDER": 0, "SMOKING": 1, "_cigs_per_day": 20, "_years_smoked": 18,
             "_pack_years": 18, "FAMILY_HISTORY": 1, "ASBESTOS": 1, "AIR_POLLUTION": 2, "COPD": 0}
@@ -20,13 +20,13 @@ def eng(request):
 
 def test_factor_6y_matches_predict_risk(eng):
     """Göreli risk/projeksiyon için kullanılan yardımcı, ana hesapla aynı 6 yıllık değeri verir."""
-    for pid, ev in all_profiles().items():
+    for pid, ev in {**all_profiles(), **expert_cases()}.items():
         r = eng.predict_risk(ev)
         assert eng._factor_6y(ev) == pytest.approx(r["risk_6y_probability"], rel=1e-9), pid
 
 
 def test_display_label_only_changes_wording(eng):
-    for ev in all_profiles().values():
+    for ev in {**all_profiles(), **expert_cases()}.values():
         r = eng.predict_risk(ev)
         if r["risk_level_factors"] == "low":
             assert r["risk_level_factors_display_tr"] == "Tarama eşiğinin altında"
