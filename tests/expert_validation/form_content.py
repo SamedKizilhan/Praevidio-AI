@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Samed KIZILHAN — Praevidio AI (https://github.com/SamedKizilhan/Praevidio-AI)
+"""
+Text of the expert form, in Turkish, as data. Both renderings of the form are built from it:
+the Markdown file (run_expert_validation.py) and the printable PDF (form_pdf.py).
+
+Markup: **bold** and *italic* only. Abbreviations are spelled out at first use, because the reader
+should not have to know the project's vocabulary.
+"""
+
+TITLE = "Praevidio AI — Uzman Değerlendirme Formu"
+SUBTITLE = "Boğaziçi Üniversitesi, Bilgisayar Mühendisliği Bölümü · Bitirme projesi (CMPE 492)"
+
+# Filled in at the top of the printed form: (label, width of the blank in mm) or (label, [options])
+HEADER_FIELDS = [("Tarih", 26), ("Uzmanlık alanı", 40), ("Uzmanlıkta kaçıncı yılınız", 12)]
+INSTITUTION = ("Kurum", ["Üniversite hastanesi", "Eğitim ve araştırma hastanesi", "Devlet hastanesi", "Özel"])
+
+GREETING = "Değerli Hocam,"
+INTRO = ("Praevidio AI, sesli bir görüşmeyle toplanan yaş, sigara öyküsü, risk etkenleri ve belirtilerden akciğer "
+         "kanseri **risk farkındalığı** sağlamayı amaçlayan bir bitirme projesidir; tanı aracı değildir. Modelin klinik "
+         "yargıyla ne kadar uyumlu olduğunu ölçmek için sizden {n} kurgusal vakayı değerlendirmenizi rica ediyoruz. "
+         "Formu doldururken modelin sonuçlarını görmeyeceksiniz; karşılaştırmayı sonradan biz yapacağız. Doğru ya da "
+         "yanlış cevap yoktur, klinik kanaatiniz yeterlidir. Yaklaşık süre: 30–35 dakika.")
+
+PART1_TITLE = "Bölüm 1 — Vakalar"
+PART1_LEAD = "Her vaka için lütfen üç şey belirtin:"
+SYMPTOM_ADVICE = {0: "Bir şey gerekmez (ya da şikâyet yok)",
+                  1: "Belirtiler sürerse ya da artarsa aile hekimine başvuru (acil değil)",
+                  2: "Kısa sürede hekim değerlendirmesi (göğüs röntgeni / sevk)"}
+# (letter, heading, text)
+INSTRUCTIONS = [
+    ("a", "Tahmini 6 yıllık risk (%)",
+     "Bu kişinin önümüzdeki **6 yıl içinde akciğer kanseri tanısı alma** olasılığı sizce yüzde kaç? Kesin bir sayı "
+     "beklenmiyor; klinik sezginize göre bir tahmin yeterli (ondalıklı olabilir, ör. 0,5). *Fikir vermesi için: NLST "
+     "(National Lung Screening Trial; ABD'de yaklaşık 53 bin yüksek riskli kişiyle yapılan akciğer kanseri tarama "
+     "çalışması) verisinde, 55–74 yaşında ve en az 30 paket-yıl (günde içilen paket sayısı × içilen yıl) sigara içmiş "
+     "kişilerin yaklaşık %4'ü 6 yıl içinde tanı aldı.*"),
+    ("b", "Tarama",
+     "Bu kişiye **tarama amacıyla** düşük doz BT (bilgisayarlı tomografi) önerir misiniz? **E** (evet) ya da **H** "
+     "(hayır) kutusunu işaretleyin. Bu soru yalnız taramayı sorar; belirtiler nedeniyle isteyeceğiniz tetkikler "
+     "(c)'ye girer."),
+    ("c", "Belirtiler için öneriniz",
+     "Bu kişinin şikâyetleri için ne önerirsiniz? **0**, **1** ya da **2** kutusunu işaretleyin:"),
+]
+ASSUMPTION_NOTE = ("Vaka metninde belirtilmeyen bilgileri (ör. KOAH tanısı, meslek, aile öyküsü) **yok ya da bilinmiyor** "
+                   "kabul edebilirsiniz.")
+
+ABBREVIATIONS_TITLE = "Formda geçen kısaltmalar"
+ABBREVIATIONS = [
+    ("BT", "Bilgisayarlı tomografi. Düşük doz BT, akciğer kanseri taramasında kullanılan düşük radyasyonlu çekimdir."),
+    ("Paket-yıl", "Günde içilen paket sayısı × içilen yıl. Günde 1 paket, 30 yıl = 30 paket-yıl."),
+    ("NLST", "National Lung Screening Trial. ABD'de 55–74 yaşında, en az 30 paket-yıl içmiş yaklaşık 53 bin kişide "
+             "düşük doz BT taramasını sınayan çalışma."),
+    ("NICE NG12", "National Institute for Health and Care Excellence (İngiltere Ulusal Sağlık ve Bakım Mükemmeliyeti "
+                  "Enstitüsü) tarafından yayımlanan \"Şüpheli kanser: tanıma ve sevk\" kılavuzu."),
+    ("PLCOm2012", "PLCO (Prostate, Lung, Colorectal and Ovarian) tarama çalışmasının verisinden geliştirilen, sigara "
+                  "içmiş kişilerde 6 yıllık akciğer kanseri riskini hesaplayan ve tarama için kişi seçiminde kullanılan "
+                  "model (Tammemägi ve ark., 2013)."),
+]
+
+TABLE_HEAD = {"no": "No", "case": "Vaka", "a": "(a) 6 yıllık risk", "b": "(b) Tarama amaçlı düşük doz BT",
+              "b_legend": "E: evet · H: hayır", "c": "(c) Belirtiler için öneri",
+              "c_legend": ["0: gerekmez", "1: sürerse aile hekimi", "2: kısa sürede hekim"]}
+CASE_NOTES = "Vakalarla ilgili eklemek istediğiniz notlar (isteğe bağlı; vaka numarasını belirtiniz):"
+
+PART2_TITLE = "Bölüm 2 — Model varsayımları hakkında görüşünüz"
+PART2_LEAD = "Lütfen bu bölümü Bölüm 1'i tamamladıktan sonra doldurun."
+# answer: ("fields", [(label, suffix), ...]) | ("options", [text, ...]; an option ending in ":" gets a blank) | ("lines", n)
+QUESTIONS = [
+    ("Belirti verme oranı",
+     "Önümüzdeki 6 yıl içinde akciğer kanseri tanısı alacak 100 kişiden kaçının *bugün* (tanıdan aylar ya da yıllar "
+     "önce) en az bir belirti (öksürük, nefes darlığı, kilo kaybı vb.) göstermesini beklersiniz?",
+     ("fields", [("", "/ 100")])),
+    ("KOAH sıklığı",
+     "Sizin hasta profilinizde sigara içenlerin yaklaşık yüzde kaçında KOAH ya da kronik bronşit tanısı vardır?",
+     ("fields", [("Hâlen içenlerde: %", ""), ("Bırakmış olanlarda: %", "")])),
+    ("Taban risk",
+     "*62 yaşında, 30 yıldır günde 1 paket içen, belirtisi olmayan bir erkek* için 6 yıllık risk tahmininiz hangisine "
+     "yakın?",
+     ("options", ["yaklaşık %1,5–2", "yaklaşık %3", "yaklaşık %5", "Diğer:"])),
+    ("Kısa sürede değerlendirme kuralı",
+     "İngiltere'nin NICE NG12 kılavuzu (NICE: National Institute for Health and Care Excellence; NG12: şüpheli "
+     "kanserde tanıma ve sevk kılavuzu), 40 yaş üstü, sigara öyküsü olan ve açıklanamayan **tek bir** belirtisi (ör. "
+     "hafif öksürük) bulunan kişiye iki hafta içinde göğüs röntgeni önerir. Türkiye pratiği için bu kural sizce:",
+     ("options", ["Uygun", "Aşırı temkinli", "Yetersiz"])),
+    ("Belirtiler için sevk eşiği",
+     "Bir hastanın bugünkü belirtilerinin akciğer kanserine bağlı olma olasılığı en az yüzde kaç olduğunda onu "
+     "beklemeden değerlendirirsiniz (göğüs röntgeni ya da sevk)? NICE bu eşiği %3 alır; uygulama da şu an %3 "
+     "kullanıyor.",
+     ("options", ["%1", "%2", "%3", "%5", "Diğer:"])),
+    ("Tarama eşiği",
+     "Belirtisi olmayan bir kişide 6 yıllık akciğer kanseri riski en az yüzde kaç olduğunda düşük doz BT taraması "
+     "önerirsiniz? Uygulama şu an %1,5 kullanıyor; bu, PLCOm2012 modelinin (PLCO tarama çalışması verisinden "
+     "geliştirilen 6 yıllık akciğer kanseri risk modeli) tarama eşiğidir.",
+     ("options", ["%1", "%1,5", "%2", "%3", "Yüzdeye değil ölçütlere (yaş, paket-yıl) bakarım", "Diğer:"])),
+    ("Eksik sorular",
+     "Uygulama şu belirti ve risk etkenlerini soruyor: öksürük, nefes darlığı, göğüs ağrısı, hırıltı, halsizlik, kan "
+     "tükürme, kilo kaybı; sigara, aile öyküsü, mesleki maruziyet, KOAH, yaşanan il. Eklenmesini önerdiğiniz bir şey "
+     "var mı? (ör. ses kısıklığı, iştahsızlık, geçirilmiş tüberküloz, biyokütle ya da tandır dumanı)",
+     ("lines", 2)),
+    ("Genel yorumunuz (isteğe bağlı)", "", ("lines", 3)),
+]
+
+CONSENT = "Adımın projenin teşekkür bölümünde yer almasına izin veriyorum:"
+CONSENT_OPTIONS = ["Evet", "Hayır"]
+NAME_FIELD = "Ad Soyad (isteğe bağlı)"
+THANKS = "Değerli katkınız için teşekkür ederiz."

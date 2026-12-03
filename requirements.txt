@@ -20,6 +20,7 @@ seaborn>=0.13.0
 # --- Report Generation ---
 jinja2>=3.1.0
 weasyprint>=62.0         # HTML → PDF
+reportlab>=4.0          # printable expert form (tests/expert_validation/form_pdf.py)
 
 # --- Utilities ---
 python-dotenv>=1.0.0
