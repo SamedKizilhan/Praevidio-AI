@@ -14,7 +14,7 @@ Nothing here may be changed once the first answer has arrived; later analyses ar
 | [`google_form.gs`](google_form.gs) | Builds the same form as a Google Form, for experts who answer remotely |
 | [`model_answer_key.md`](model_answer_key.md) | Model results for every case; not shown until the form is complete |
 | [`expert_answers.csv`](expert_answers.csv) | The experts' answers: one block of twenty rows per expert (E1, E2, …) |
-| `expert_part2.csv` | Specialty, years of practice, type of institution and the answers to Part 2; written by `make expert-import` |
+| `expert_part2.csv` | Specialty, years of practice, type of institution and the answers to Part 2; written by `make expert-import` and not committed (with few experts it could identify them; it is reported in aggregate) |
 | [`expert_comparison.md`](expert_comparison.md) | The comparison, written by `make expert-analyze` |
 
 `make expert` regenerates the form in its three renderings (Markdown, printable PDF, Google Form script) and the

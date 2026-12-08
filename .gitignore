@@ -252,6 +252,8 @@ tests/expert_validation/_preview/
 # answers downloaded from the Google Form and the experts' names: personal data, never committed
 tests/expert_validation/responses*
 tests/expert_validation/expert_acknowledgements.txt
+# specialty, years of practice, institution and free-text answers: could identify an expert when there are few
+tests/expert_validation/expert_part2.csv
 
 # claude outputs
 Claude outputs

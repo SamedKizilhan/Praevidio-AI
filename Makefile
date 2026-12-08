@@ -96,7 +96,7 @@ expert:  ## Expert validation: 20 cases -> prediction form (Markdown, PDF, Googl
 	$(PY) tests/expert_validation/run_expert_validation.py
 
 expert-import:  ## Read the answers downloaded from the Google Form: make expert-import F=<file> [ARGS=--append]
-	$(PY) tests/expert_validation/import_google_responses.py $(F) $(ARGS)
+	$(PY) tests/expert_validation/import_google_responses.py "$(F)" $(ARGS)
 
 expert-analyze:  ## Compare the experts' answers (expert_answers.csv) with v2 and v3
 	$(PY) tests/expert_validation/analyze_expert_validation.py

@@ -158,7 +158,8 @@ def test_import_rejects_a_form_with_other_questions(workdir):
 
 
 def test_empty_template_is_not_analysed(workdir):
-    shutil.copy(EV / "expert_answers.csv", analysis.ANSWERS)
+    analysis.ANSWERS.write_text("expert,id,expert_risk_band,expert_screening,expert_symptom_advice,note\n"
+                                + "".join(f"E1,{r['id']},,,,\n" for r in KEY), encoding="utf-8")
     assert analysis.read_answers(analysis.ANSWERS) == {}
     with pytest.raises(SystemExit, match="is empty"):
         analysis.main()
