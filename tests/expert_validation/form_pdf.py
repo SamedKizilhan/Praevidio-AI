@@ -141,6 +141,8 @@ def build_pdf(cases: list, out_path: Path) -> str:
                                ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 7)]))
         return t
 
+    W = A4[0] - 30 * mm
+
     class NumberedCanvas(canvas.Canvas):
         def __init__(self, *a, **k):
             super().__init__(*a, **k)
@@ -161,7 +163,6 @@ def build_pdf(cases: list, out_path: Path) -> str:
                 super().showPage()
             super().save()
 
-    W = A4[0] - 30 * mm
     story = [P(C.TITLE, "title"), P(C.SUBTITLE, "sub"), Spacer(1, 5 * mm),
              Inline([("blank", lbl + ":", w * mm, "") for lbl, w in C.HEADER_FIELDS], size=9.5, gap=5 * mm, line_h=7.5 * mm),
              Inline([("blank", C.INSTITUTION[0] + ":", 0, "")] + [("check", o) for o in C.INSTITUTION[1]], size=9.5,
@@ -169,11 +170,19 @@ def build_pdf(cases: list, out_path: Path) -> str:
              Spacer(1, 2.5 * mm), P(C.GREETING), Spacer(1, 1 * mm), P(C.INTRO.format(n=len(cases))), Spacer(1, 1.5 * mm),
              P(C.PART1_TITLE, "h"), P(C.PART1_LEAD), Spacer(1, 1.5 * mm)]
     how = []
+    key_style = TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                            ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1)])
     for letter, head, text in C.INSTRUCTIONS:
         how += [P(f"**({letter}) {head}.** {text}"), Spacer(1, 1.5 * mm)]
+        if letter == "a":                      # the six ranges, three to a row: number, per cent, natural frequency
+            cells = [[P(f"**{code}**"), P(f"{pct} · *{freq}*", "small")] for code, pct, freq in C.RISK_BANDS]
+            half = (len(cells) + 1) // 2
+            bands = Table([cells[i] + cells[i + half] for i in range(half)],
+                          colWidths=[8 * mm, (W - 16) / 2 - 8 * mm] * 2)
+            bands.setStyle(key_style)
+            how += [bands, Spacer(1, 2 * mm)]
     adv = Table([[P(f"**{k}**"), P(v)] for k, v in C.SYMPTOM_ADVICE.items()], colWidths=[8 * mm, W - 16 - 14 * mm])
-    adv.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 6),
-                             ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]))
+    adv.setStyle(key_style)
     how += [adv, Spacer(1, 2 * mm), P(C.ASSUMPTION_NOTE)]
     story += [boxed(how, W), Spacer(1, 3 * mm)]
     ab = Table([[P(f"**{a}**", "small"), P(t, "small")] for a, t in C.ABBREVIATIONS], colWidths=[24 * mm, W - 24 * mm])
@@ -184,13 +193,14 @@ def build_pdf(cases: list, out_path: Path) -> str:
 
     # ── the cases ──
     H = C.TABLE_HEAD
-    widths = [12 * mm, 86 * mm, 24 * mm, 24 * mm, 34 * mm]
-    head = [P(H["no"], "th"), P(H["case"], "th"), P(H["a"], "th"),
+    widths = [12 * mm, 76 * mm, 34 * mm, 24 * mm, 34 * mm]
+    head = [P(H["no"], "th"), P(H["case"], "th"), [P(H["a"], "th")] + [P(x, "thl") for x in H["a_legend"]],
             [P(H["b"], "th"), P(H["b_legend"], "thl")], [P(H["c"], "th")] + [P(x, "thl") for x in H["c_legend"]]]
     data = [head]
     for c in cases:
         data.append([P(c["id"], "no"), P(c["vignette"], "case"),
-                     Inline([("blank", "%", 13 * mm, "")], line_h=11 * mm, center=True),
+                     Inline([("check", str(code)) for code, _, _ in C.RISK_BANDS], gap=2.6 * mm, line_h=8.5 * mm,
+                            center=True),
                      Inline([("check", "E"), ("check", "H")], gap=3.2 * mm, line_h=11 * mm, center=True),
                      Inline([("check", "0"), ("check", "1"), ("check", "2")], gap=2.6 * mm, line_h=11 * mm, center=True)])
     t = Table(data, colWidths=widths, repeatRows=1)

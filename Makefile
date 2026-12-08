@@ -12,7 +12,7 @@ PORT    ?= 8000
 MODEL   ?= v3
 
 .DEFAULT_GOAL := help
-.PHONY: help chat voice api api-test pipeline demo scenarios compare model-v3 model-test v31-diff replay conversation-test sensitivity nhanes nhanes-download tts-test expert expert-analyze sus eval calibrate explain model rag install clean
+.PHONY: help chat voice api api-test pipeline demo scenarios compare model-v3 model-test v31-diff replay conversation-test sensitivity nhanes nhanes-download tts-test expert expert-import expert-analyze sus eval calibrate explain model rag install clean
 
 help:  ## List the commands
 	@echo "Praevidio AI — commands:"
@@ -28,7 +28,8 @@ help:  ## List the commands
 	@echo "  make v31-diff         v3.0 to v3.1 change per profile -> docs/model_v3_1_calibration_fix.md"
 	@echo "  make nhanes-download  Download the NHANES 2007-12 files"
 	@echo "  make nhanes           Symptom baselines without cancer -> docs/nhanes_symptom_baselines.md"
-	@echo "  make expert           Expert form (20 cases) and model answer key"
+	@echo "  make expert           Expert form (PDF, Google Form script) and model answer key"
+	@echo "  make expert-import    Read the answers downloaded from the Google Form: F=<file> [ARGS=--append|--replace]"
 	@echo "  make expert-analyze   Expert answers against the models -> expert_comparison.md"
 	@echo "  make sus              Score the SUS-TR questionnaire -> tests/usability/sus_results.md"
 	@echo "  make eval             Discrimination, calibration and decision-curve metrics on NLST"
@@ -91,10 +92,13 @@ demo:  ## Batch pipeline on prepared clinical scenarios
 scenarios:  ## v2 golden scenarios and controlled pairs -> docs/history/v2_scenario_report.md
 	$(PY) tests/test_scenarios/run_scenarios.py
 
-expert:  ## Expert validation: 20 cases -> prediction form and model answer key
+expert:  ## Expert validation: 20 cases -> prediction form (Markdown, PDF, Google Form script) and model answer key
 	$(PY) tests/expert_validation/run_expert_validation.py
 
-expert-analyze:  ## Compare the expert's answers (expert_answers.csv) with v2 and v3
+expert-import:  ## Read the answers downloaded from the Google Form: make expert-import F=<file> [ARGS=--append]
+	$(PY) tests/expert_validation/import_google_responses.py $(F) $(ARGS)
+
+expert-analyze:  ## Compare the experts' answers (expert_answers.csv) with v2 and v3
 	$(PY) tests/expert_validation/analyze_expert_validation.py
 
 sus:  ## Score the SUS-TR usability questionnaire (tests/usability/sus_answers.csv)

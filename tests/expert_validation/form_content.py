@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Samed KIZILHAN — Praevidio AI (https://github.com/SamedKizilhan/Praevidio-AI)
 """
-Text of the expert form, in Turkish, as data. Both renderings of the form are built from it:
-the Markdown file (run_expert_validation.py) and the printable PDF (form_pdf.py).
+Text of the expert form, in Turkish, as data. All three renderings of the form are built from it:
+the Markdown file (run_expert_validation.py), the printable PDF (form_pdf.py) and the Google Form
+(make_google_form.py), so the wording an expert sees is the same whichever way the form reaches them.
 
 Markup: **bold** and *italic* only. Abbreviations are spelled out at first use, because the reader
 should not have to know the project's vocabulary.
@@ -27,14 +28,40 @@ PART1_LEAD = "Her vaka için lütfen üç şey belirtin:"
 SYMPTOM_ADVICE = {0: "Bir şey gerekmez (ya da şikâyet yok)",
                   1: "Belirtiler sürerse ya da artarsa aile hekimine başvuru (acil değil)",
                   2: "Kısa sürede hekim değerlendirmesi (göğüs röntgeni / sevk)"}
+# (a) is answered with a range, not a number (amended 7 December 2026, before any answer existed): physicians are
+# reluctant to commit to a percentage, and the ranking of the cases is what the analysis uses. The edges contain
+# the model's two band limits (1.5 % and 5 %). (code, range, the same range as a natural frequency)
+RISK_BANDS = [
+    (1, "%0,5'ten az", "1.000 kişide 5'ten az"),
+    (2, "%0,5 – %1,5", "1.000 kişide 5–15"),
+    (3, "%1,5 – %3", "1.000 kişide 15–30"),
+    (4, "%3 – %5", "1.000 kişide 30–50"),
+    (5, "%5 – %10", "1.000 kişide 50–100"),
+    (6, "%10'dan fazla", "1.000 kişide 100'den fazla"),
+]
+RISK_BAND_EDGES = [0.5, 1.5, 3.0, 5.0, 10.0]      # per cent; a value on an edge belongs to the upper range
+
+
+def risk_band(percent: float) -> int:
+    """The range (1–6) a risk in per cent falls into."""
+    return 1 + sum(percent >= e for e in RISK_BAND_EDGES)
+
+
+def band_label(code: int) -> str:
+    """"%0,5 – %1,5 (1.000 kişide 5–15)" — the wording of one answer option."""
+    _, pct, freq = RISK_BANDS[code - 1]
+    return f"{pct} ({freq})"
+
+
 # (letter, heading, text)
 INSTRUCTIONS = [
-    ("a", "Tahmini 6 yıllık risk (%)",
-     "Bu kişinin önümüzdeki **6 yıl içinde akciğer kanseri tanısı alma** olasılığı sizce yüzde kaç? Kesin bir sayı "
-     "beklenmiyor; klinik sezginize göre bir tahmin yeterli (ondalıklı olabilir, ör. 0,5). *Fikir vermesi için: NLST "
-     "(National Lung Screening Trial; ABD'de yaklaşık 53 bin yüksek riskli kişiyle yapılan akciğer kanseri tarama "
-     "çalışması) verisinde, 55–74 yaşında ve en az 30 paket-yıl (günde içilen paket sayısı × içilen yıl) sigara içmiş "
-     "kişilerin yaklaşık %4'ü 6 yıl içinde tanı aldı.*"),
+    ("a", "Tahmini 6 yıllık risk",
+     "Bu kişinin önümüzdeki **6 yıl içinde akciğer kanseri tanısı alma** olasılığı sizce hangi aralıkta? **Kesin bir "
+     "sayı beklenmiyor;** klinik sezginize en yakın aralığı işaretlemeniz yeterli. Bizim için önemli olan, vakaları "
+     "birbirine göre nasıl sıraladığınızdır. *Fikir vermesi için: NLST (National Lung Screening Trial; ABD'de yaklaşık "
+     "53 bin yüksek riskli kişiyle yapılan akciğer kanseri tarama çalışması) verisinde, 55–74 yaşında ve en az 30 "
+     "paket-yıl (günde içilen paket sayısı × içilen yıl) sigara içmiş kişilerin yaklaşık %4'ü (1.000 kişide 40) "
+     "6 yıl içinde tanı aldı.*"),
     ("b", "Tarama",
      "Bu kişiye **tarama amacıyla** düşük doz BT (bilgisayarlı tomografi) önerir misiniz? **E** (evet) ya da **H** "
      "(hayır) kutusunu işaretleyin. Bu soru yalnız taramayı sorar; belirtiler nedeniyle isteyeceğiniz tetkikler "
@@ -58,7 +85,9 @@ ABBREVIATIONS = [
                   "model (Tammemägi ve ark., 2013)."),
 ]
 
-TABLE_HEAD = {"no": "No", "case": "Vaka", "a": "(a) 6 yıllık risk", "b": "(b) Tarama amaçlı düşük doz BT",
+TABLE_HEAD = {"no": "No", "case": "Vaka", "a": "(a) 6 yıllık risk",
+              "a_legend": [f"{code}: {pct}" for code, pct, _ in RISK_BANDS],
+              "b": "(b) Tarama amaçlı düşük doz BT",
               "b_legend": "E: evet · H: hayır", "c": "(c) Belirtiler için öneri",
               "c_legend": ["0: gerekmez", "1: sürerse aile hekimi", "2: kısa sürede hekim"]}
 CASE_NOTES = "Vakalarla ilgili eklemek istediğiniz notlar (isteğe bağlı; vaka numarasını belirtiniz):"
@@ -100,6 +129,17 @@ QUESTIONS = [
      ("lines", 2)),
     ("Genel yorumunuz (isteğe bağlı)", "", ("lines", 3)),
 ]
+
+# ── Google Form only: question titles (they become the column names of the exported answers) ──
+GF_ABOUT_TITLE = "Hakkınızda"
+GF_CASE_PAGE = "Vaka {k} / {n}"
+GF_Q_RISK = "{id} (a) Önümüzdeki 6 yılda akciğer kanseri tanısı alma olasılığı"
+GF_Q_SCREENING = "{id} (b) Tarama amacıyla düşük doz BT önerir misiniz?"
+GF_Q_SYMPTOMS = "{id} (c) Bu kişinin şikâyetleri için öneriniz"
+GF_Q_NOTE = "{id} Bu vakayla ilgili notunuz (isteğe bağlı)"
+GF_SCREENING_OPTIONS = ["Evet", "Hayır"]
+GF_PERCENT_HINT = "Yüzde olarak yazınız (yaklaşık bir değer yeterli)."
+GF_PER_100_HINT = "100 kişide kaç kişi? Yaklaşık bir sayı yeterli."
 
 CONSENT = "Adımın projenin teşekkür bölümünde yer almasına izin veriyorum:"
 CONSENT_OPTIONS = ["Evet", "Hayır"]

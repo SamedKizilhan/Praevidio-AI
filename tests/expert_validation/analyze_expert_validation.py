@@ -3,17 +3,24 @@
 """
 Praevidio AI — expert validation analysis
 ==========================================
-Compares expert_answers.csv with model_answer_key.json (v2 and v3). For every case the expert gives a
-6-year risk in per cent, a screening answer (yes / no) and a symptom advice (0 nothing, 1 family physician
-if the symptoms persist, 2 prompt assessment).
+Compares expert_answers.csv with model_answer_key.json (v2 and v3). For every case an expert gives the range
+the 6-year risk falls into (1–6, form_content.RISK_BANDS), a screening answer (yes / no) and a symptom advice
+(0 nothing, 1 family physician if the symptoms persist, 2 prompt assessment). One or several experts.
+
+For each expert, and for the consensus of the experts when there are two or more:
 
   * Screening, on the cases without symptoms: agreement, Cohen's kappa with a bootstrap interval,
     and the two kinds of disagreement (model yes / expert no, model no / expert yes)
-  * Symptom advice, on the cases with symptoms: exact agreement, at most one step apart, linearly
-    weighted kappa with a bootstrap interval, under-triage (expert 2, model 0 or 1) and over-triage
-    (model 2, expert 0 or 1)
-  * Risk, on all cases: Spearman rank correlation and the median ratio model / expert
-  * Case table with every disagreement marked
+  * Symptom advice, on the cases with symptoms: under-triage (expert 2, model 0 or 1), at most one step
+    apart, exact agreement, linearly weighted kappa with a bootstrap interval, over-triage (model 2, expert less)
+  * Risk, on all cases: Spearman rank correlation between the expert's range and the model's risk; how
+    often the model's risk falls into the expert's range or the one next to it
+  * The pre-specified targets (README.md) next to each measure
+
+Consensus: the majority answer for screening and the median for the symptom advice and the risk range; a
+tie goes to the more cautious answer (screening yes, the higher advice, the higher range). With two or more
+experts the report also shows how far the experts agree with each other, which is the yardstick for how far
+a model can be expected to agree with any one of them.
 
 The two analysis sets are fixed by the design of the cases (run_expert_validation.py), not by the answers.
 
@@ -24,14 +31,26 @@ import csv
 import json
 import math
 import sys
+from itertools import combinations
 from pathlib import Path
 
 HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
+import form_content as C
+
 ANSWERS = HERE / "expert_answers.csv"
 KEY = HERE / "model_answer_key.json"
 OUT = HERE / "expert_comparison.md"
 YES = {"E", "EVET", "Y", "YES", "1"}
 NO = {"H", "HAYIR", "HAYIR.", "N", "NO", "0"}
+N_BANDS = len(C.RISK_BANDS)
+_E = [f"{e:g}" for e in C.RISK_BAND_EDGES]
+RANGES_EN = ", ".join([f"1 below {_E[0]} %"] + [f"{i + 2} {a}–{b} %" for i, (a, b) in enumerate(zip(_E, _E[1:]))]
+                      + [f"{N_BANDS} above {_E[-1]} %"])
+# pre-specified targets (README.md, 3 December 2026): (key in the result, what must hold)
+TARGETS = {"under": lambda r: len(r["under"]) == 0, "a_within1": lambda r: r["a_within1"] >= 0.9,
+           "a_exact": lambda r: r["a_exact"] >= 0.7, "s_agree": lambda r: r["s_agree"] >= 0.8,
+           "sp": lambda r: r["sp"][0] >= 0.60}
 
 
 def weighted_kappa(a, b, k=3):
@@ -95,101 +114,202 @@ def median(v):
     return float("nan") if n == 0 else (v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2)
 
 
+def upper_median(v):
+    """Median of ordered categories; with an even number of answers the higher of the two middle ones."""
+    v = sorted(v)
+    return v[len(v) // 2]
+
+
+def read_answers(path: Path) -> dict:
+    """{expert: {case: {"scr": bool | None, "adv": 0..2 | None, "band": 1..6 | None, "note": str}}}"""
+    experts = {}
+    with open(path, encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            cid = (row.get("id") or "").strip()
+            eid = (row.get("expert") or "E1").strip() or "E1"
+            scr = (row.get("expert_screening") or "").strip().upper()
+            adv = (row.get("expert_symptom_advice") or "").strip()
+            band = (row.get("expert_risk_band") or "").strip()
+            if scr and scr not in YES | NO:
+                sys.exit(f"{eid} {cid}: expert_screening must be E or H, not {scr!r}")
+            if adv and adv not in ("0", "1", "2"):
+                sys.exit(f"{eid} {cid}: expert_symptom_advice must be 0, 1 or 2, not {adv!r}")
+            if band and band not in [str(c) for c, _, _ in C.RISK_BANDS]:
+                sys.exit(f"{eid} {cid}: expert_risk_band must be a number from 1 to {N_BANDS}, not {band!r}")
+            if scr or adv or band:
+                experts.setdefault(eid, {})[cid] = {
+                    "scr": (scr in YES) if scr else None, "adv": int(adv) if adv else None,
+                    "band": int(band) if band else None, "note": (row.get("note") or "").strip()}
+    return experts
+
+
+def consensus(experts: dict, ids: list) -> dict:
+    out = {}
+    for i in ids:
+        got = [e[i] for e in experts.values() if i in e]
+        scr = [a["scr"] for a in got if a["scr"] is not None]
+        adv = [a["adv"] for a in got if a["adv"] is not None]
+        band = [a["band"] for a in got if a["band"] is not None]
+        out[i] = {"scr": (2 * sum(scr) >= len(scr)) if scr else None,          # a tie counts as yes
+                  "adv": upper_median(adv) if adv else None, "band": upper_median(band) if band else None, "note": ""}
+    return out
+
+
+def evaluate(exp: dict, key: dict, m: str) -> dict:
+    """One expert (or the consensus) against one model ("v2" or "v3")."""
+    ids = [i for i in key if i in exp]
+    s_ids = [i for i in ids if not key[i]["symptomatic"] and exp[i]["scr"] is not None]
+    es, ms = [int(exp[i]["scr"]) for i in s_ids], [int(key[i][f"{m}_screen"]) for i in s_ids]
+    a_ids = [i for i in ids if key[i]["symptomatic"] and exp[i]["adv"] is not None]
+    ea, ma = [exp[i]["adv"] for i in a_ids], [key[i][f"{m}_symptom"] for i in a_ids]
+    p_ids = [i for i in ids if exp[i]["band"] is not None]
+    eb = [exp[i]["band"] for i in p_ids]
+    cols = ["v2_score"] if m == "v2" else ["v3_6y", "v3_score"]
+    mb = [C.risk_band(key[i][cols[0]]) for i in p_ids]
+    frac = lambda xs, ys, ok: sum(ok(x, y) for x, y in zip(xs, ys)) / len(xs) if xs else float("nan")
+    r = {
+        "n_s": len(s_ids), "s_agree": frac(es, ms, lambda x, y: x == y),
+        "s_kappa": weighted_kappa(es, ms, 2), "s_ci": kappa_interval(es, ms, 2),
+        "s_model_only": [i for i, x, y in zip(s_ids, es, ms) if y and not x],
+        "s_expert_only": [i for i, x, y in zip(s_ids, es, ms) if x and not y],
+        "n_a": len(a_ids), "a_exact": frac(ea, ma, lambda x, y: x == y),
+        "a_within1": frac(ea, ma, lambda x, y: abs(x - y) <= 1),
+        "a_kappa": weighted_kappa(ea, ma, 3), "a_ci": kappa_interval(ea, ma, 3),
+        "under": [i for i, x, y in zip(a_ids, ea, ma) if x == 2 and y < 2],
+        "over": [i for i, x, y in zip(a_ids, ea, ma) if y == 2 and x < 2],
+        "n_p": len(p_ids), "sp": [spearman(eb, [key[i][c] for i in p_ids]) for c in cols],
+        "b_exact": frac(eb, mb, lambda x, y: x == y), "b_within1": frac(eb, mb, lambda x, y: abs(x - y) <= 1),
+        "b_diff": median([y - x for x, y in zip(eb, mb)]),
+    }
+    r["met"] = sum(bool(ok(r)) for ok in TARGETS.values())
+    return r
+
+
+def between_experts(experts: dict, key: dict) -> dict:
+    """Mean and range, over all pairs of experts, of their agreement with each other."""
+    out = {"s_agree": [], "a_exact": [], "a_kappa": [], "sp": []}
+    for a, b in combinations(experts.values(), 2):
+        ids = [i for i in key if i in a and i in b]
+        s = [(int(a[i]["scr"]), int(b[i]["scr"])) for i in ids
+             if not key[i]["symptomatic"] and None not in (a[i]["scr"], b[i]["scr"])]
+        v = [(a[i]["adv"], b[i]["adv"]) for i in ids if key[i]["symptomatic"] and None not in (a[i]["adv"], b[i]["adv"])]
+        r = [(a[i]["band"], b[i]["band"]) for i in ids if None not in (a[i]["band"], b[i]["band"])]
+        if s:
+            out["s_agree"].append(sum(x == y for x, y in s) / len(s))
+        if v:
+            out["a_exact"].append(sum(x == y for x, y in v) / len(v))
+            out["a_kappa"].append(weighted_kappa([x for x, _ in v], [y for _, y in v], 3))
+        if r:
+            out["sp"].append(spearman([x for x, _ in r], [y for _, y in r]))
+    return {k: [x for x in v if x == x] for k, v in out.items()}
+
+
 def main():
     if not KEY.exists():
         sys.exit("Generate the answer key first: make expert")
     key = {r["id"]: r for r in json.loads(KEY.read_text(encoding="utf-8"))}
-    exp = {}
-    with open(ANSWERS, encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            scr = (row.get("expert_screening") or "").strip().upper()
-            adv = (row.get("expert_symptom_advice") or "").strip()
-            pct = (row.get("expert_risk_6y_pct") or "").strip().replace(",", ".").replace("%", "")
-            if scr and scr not in YES | NO:
-                sys.exit(f"{row['id']}: expert_screening must be E or H, not {scr!r}")
-            if adv and adv not in ("0", "1", "2"):
-                sys.exit(f"{row['id']}: expert_symptom_advice must be 0, 1 or 2, not {adv!r}")
-            if scr or adv or pct:
-                exp[row["id"].strip()] = {"scr": (scr in YES) if scr else None, "adv": int(adv) if adv else None,
-                                          "pct": float(pct) if pct else None, "note": (row.get("note") or "").strip()}
-    if not exp:
-        sys.exit(f"{ANSWERS.name} is empty; enter the expert's answers "
-                 "(id, expert_risk_6y_pct, expert_screening E/H, expert_symptom_advice 0/1/2, note).")
+    experts = read_answers(ANSWERS)
+    if not experts:
+        sys.exit(f"{ANSWERS.name} is empty; enter the answers (expert, id, expert_risk_band 1–{N_BANDS}, "
+                 "expert_screening E/H, expert_symptom_advice 0/1/2, note) or run make expert-import.")
+    ids = [i for i in key if any(i in e for e in experts.values())]
+    raters = dict(experts)
+    if len(experts) >= 2:
+        raters["Consensus"] = consensus(experts, ids)
+    names = list(raters)
 
-    ids = [i for i in key if i in exp]
     f2 = lambda x: "–" if x != x else f"{x:.2f}"
-    pc = lambda x: "–" if x != x else f"{x*100:.0f} %"
+    of = lambda share, n: "–" if share != share or not n else f"{round(share * n)} of {n}"
     ci = lambda lo_hi: f"({f2(lo_hi[0])} to {f2(lo_hi[1])})"
     lst = lambda v: f"{len(v)} ({', '.join(v)})" if v else "0"
-    res = {}
-    for m in ("v2", "v3"):
-        s_ids = [i for i in ids if not key[i]["symptomatic"] and exp[i]["scr"] is not None]
-        es, ms = [int(exp[i]["scr"]) for i in s_ids], [int(key[i][f"{m}_screen"]) for i in s_ids]
-        a_ids = [i for i in ids if key[i]["symptomatic"] and exp[i]["adv"] is not None]
-        ea, ma = [exp[i]["adv"] for i in a_ids], [key[i][f"{m}_symptom"] for i in a_ids]
-        p_ids = [i for i in ids if exp[i]["pct"] is not None]
-        ep = [exp[i]["pct"] for i in p_ids]
-        cols = [f"{m}_score"] if m == "v2" else ["v3_6y", "v3_score"]
-        frac = lambda xs, ys, ok: sum(ok(x, y) for x, y in zip(xs, ys)) / len(xs) if xs else float("nan")
-        res[m] = {
-            "n_s": len(s_ids), "s_agree": frac(es, ms, lambda x, y: x == y),
-            "s_kappa": weighted_kappa(es, ms, 2), "s_ci": kappa_interval(es, ms, 2),
-            "s_model_only": [i for i, x, y in zip(s_ids, es, ms) if y and not x],
-            "s_expert_only": [i for i, x, y in zip(s_ids, es, ms) if x and not y],
-            "n_a": len(a_ids), "a_exact": frac(ea, ma, lambda x, y: x == y),
-            "a_within1": frac(ea, ma, lambda x, y: abs(x - y) <= 1),
-            "a_kappa": weighted_kappa(ea, ma, 3), "a_ci": kappa_interval(ea, ma, 3),
-            "under": [i for i, x, y in zip(a_ids, ea, ma) if x == 2 and y < 2],
-            "over": [i for i, x, y in zip(a_ids, ea, ma) if y == 2 and x < 2],
-            "sp": [spearman(ep, [key[i][c] for i in p_ids]) for c in cols],
-            "ratio": [median([max(key[i][c], 0.01) / max(exp[i]["pct"], 0.01) for i in p_ids]) for c in cols],
-            "n_p": len(p_ids),
-        }
-    v2, v3 = res["v2"], res["v3"]
-    L = ["# Expert validation: expert against model", "",
-         f"*{len(ids)} cases. Generated by `make expert-analyze`; do not edit by hand.*", "",
-         "## Summary", "",
-         "| Measure | v2 | v3.1 |", "| --- | ---: | ---: |",
-         f"| **Screening** (cases without symptoms, n = {v3['n_s']}) | | |",
-         f"| Agreement | {pc(v2['s_agree'])} | {pc(v3['s_agree'])} |",
-         f"| Cohen's kappa, 95 % bootstrap interval | {f2(v2['s_kappa'])} {ci(v2['s_ci'])} | {f2(v3['s_kappa'])} {ci(v3['s_ci'])} |",
-         f"| Model recommends screening, expert does not | {lst(v2['s_model_only'])} | {lst(v3['s_model_only'])} |",
-         f"| Expert recommends screening, model does not | {lst(v2['s_expert_only'])} | {lst(v3['s_expert_only'])} |",
-         f"| **Symptom advice** (cases with symptoms, n = {v3['n_a']}) | | |",
-         f"| Exact agreement | {pc(v2['a_exact'])} | {pc(v3['a_exact'])} |",
-         f"| At most one step apart | {pc(v2['a_within1'])} | {pc(v3['a_within1'])} |",
-         f"| Weighted kappa, 95 % bootstrap interval | {f2(v2['a_kappa'])} {ci(v2['a_ci'])} | {f2(v3['a_kappa'])} {ci(v3['a_ci'])} |",
-         f"| Under-triage: expert prompt assessment, model less | {lst(v2['under'])} | {lst(v3['under'])} |",
-         f"| Over-triage: model prompt assessment, expert less | {lst(v2['over'])} | {lst(v3['over'])} |",
-         f"| **6-year risk** (all cases, n = {v3['n_p']}) | | |",
-         f"| Spearman ρ | {f2(v2['sp'][0])} | {f2(v3['sp'][0])} (6-year layer), {f2(v3['sp'][1])} (full score) |",
-         f"| Median ratio model / expert | {f2(v2['ratio'][0])} | {f2(v3['ratio'][0])} (6-year layer), {f2(v3['ratio'][1])} (full score) |",
-         "",
-         "*Reading kappa (Landis and Koch): below 0.20 slight, 0.21–0.40 fair, 0.41–0.60 moderate, 0.61–0.80 "
-         "substantial, above 0.80 almost perfect. With this number of cases and one expert the intervals are wide and "
-         "the results are indicative only. Under-triage is the safety-relevant disagreement. The v2 columns map a "
-         "single banded score onto the two questions and are an approximation.*",
-         "", "## By case", "",
-         "Screening: E yes, H no. Symptom advice: 0 nothing, 1 family physician if persistent, 2 prompt assessment. "
-         "A cross marks a scored answer on which v3.1 and the expert differ; answers in parentheses are not scored "
-         "(screening for a person with symptoms, symptom advice for a person without).", "",
-         "| # | What the case tests | Expert % | v3 6y % / full % | Screening: expert / v3 | Symptoms: expert / v3 | v2 %, screening, symptoms | Note |",
-         "| --- | --- | ---: | ---: | :---: | :---: | --- | --- |"]
     eh = lambda b: "–" if b is None else ("E" if b else "H")
-    for i in ids:
-        e, k = exp[i], key[i]
-        ep = "–" if e["pct"] is None else f"{e['pct']:g}"
-        adv = "–" if e["adv"] is None else str(e["adv"])
-        if k["symptomatic"]:
-            scr = f"({eh(e['scr'])} / {eh(k['v3_screen'])})"
-            sym = f"{adv} / {k['v3_symptom']}" + (" ✗" if e["adv"] is not None and e["adv"] != k["v3_symptom"] else "")
+    dash = lambda v: "–" if v is None else str(v)
+
+    def table(m: str, targets: bool) -> list:
+        res = {n: evaluate(raters[n], key, m) for n in names}
+        first = res[names[0]]
+        t = (lambda text: f" {text} |") if targets else (lambda text: "")
+        row = lambda label, target, cell: f"| {label} |{t(target)} " + " | ".join(cell(res[n]) for n in names) + " |"
+        L = ["| Measure |" + t("Target") + " " + " | ".join(names) + " |",
+             "| --- |" + t("---") + " " + " | ".join("---:" for _ in names) + " |",
+             row(f"**Screening** (cases without symptoms, n = {first['n_s']})", "", lambda r: ""),
+             row("Agreement", "at least 8 of 10", lambda r: of(r["s_agree"], r["n_s"])),
+             row("Cohen's kappa, 95 % bootstrap interval", "reported", lambda r: f"{f2(r['s_kappa'])} {ci(r['s_ci'])}"),
+             row("Model recommends screening, expert does not", "reported", lambda r: lst(r["s_model_only"])),
+             row("Expert recommends screening, model does not", "reported", lambda r: lst(r["s_expert_only"])),
+             row(f"**Symptom advice** (cases with symptoms, n = {first['n_a']})", "", lambda r: ""),
+             row("Under-triage: expert prompt assessment, model less", "0", lambda r: lst(r["under"])),
+             row("At most one step apart", "at least 9 of 10", lambda r: of(r["a_within1"], r["n_a"])),
+             row("Exact agreement", "at least 7 of 10", lambda r: of(r["a_exact"], r["n_a"])),
+             row("Weighted kappa, 95 % bootstrap interval", "reported", lambda r: f"{f2(r['a_kappa'])} {ci(r['a_ci'])}"),
+             row("Over-triage: model prompt assessment, expert less", "reported", lambda r: lst(r["over"])),
+             row(f"**6-year risk** (all cases, n = {first['n_p']})", "", lambda r: "")]
+        if m == "v3":
+            L += [row("Spearman ρ, expert's range against the 6-year layer", "0.60 or more", lambda r: f2(r["sp"][0])),
+                  row("Spearman ρ, expert's range against the full score", "reported", lambda r: f2(r["sp"][1]))]
         else:
-            scr = f"{eh(e['scr'])} / {eh(k['v3_screen'])}" + (" ✗" if e["scr"] is not None and e["scr"] != k["v3_screen"] else "")
-            sym = f"({adv} / {k['v3_symptom']})"
-        L.append(f"| {i} | {k.get('purpose_en', '')} | {ep} | {k['v3_6y']:.2f} / {k['v3_score']:.2f} | {scr} | {sym} | "
-                 f"{k['v2_score']:.1f}, {eh(k['v2_screen'])}, {k['v2_symptom']} | {e['note']} |")
+            L += [row("Spearman ρ, expert's range against the score", "", lambda r: f2(r["sp"][0]))]
+        L += [row("Model risk falls into the expert's range", "reported", lambda r: of(r["b_exact"], r["n_p"])),
+              row("… or into the range next to it", "reported", lambda r: of(r["b_within1"], r["n_p"])),
+              row("Median difference in ranges, model minus expert", "reported", lambda r: "–" if r["b_diff"] != r["b_diff"] else ("0" if r["b_diff"] == 0 else f"{r['b_diff']:+g}"))]
+        if targets:
+            L.append(row("**Targets met**", "5 of 5", lambda r: f"**{r['met']} of {len(TARGETS)}**"))
+        return L
+
+    n_exp = len(experts)
+    L = ["# Expert validation: experts against the model", "",
+         f"*{n_exp} expert{'s' if n_exp != 1 else ''}, {len(ids)} cases. Generated by `make expert-analyze`; do not edit by hand.*",
+         "", "## Current model (v3.1)", ""] + table("v3", True)
+    L += ["",
+          "*Targets were fixed before any answer existed (README.md). Under-triage is the safety criterion. Kappa "
+          "(Landis and Koch): below 0.20 slight, 0.21–0.40 fair, 0.41–0.60 moderate, 0.61–0.80 substantial, above 0.80 "
+          "almost perfect; with ten cases per question the intervals are wide. A negative median difference in ranges "
+          "means the model places the risk lower than the expert.*"]
+    if n_exp >= 2:
+        L += ["",
+              "*Consensus: the majority answer for screening and the median for the symptom advice and the risk range; "
+              "a tie goes to the more cautious answer.*"]
+    L += ["", "## Spring model (v2)", ""] + table("v2", False)
+    L += ["", "*v2 produced a single banded score; mapping it onto the two questions is an approximation.*"]
+    if n_exp >= 2:
+        b = between_experts(experts, key)
+        rng = lambda v, fmt: "–" if not v else f"{fmt(sum(v) / len(v))} ({fmt(min(v))} to {fmt(max(v))})"
+        pc = lambda x: f"{x * 100:.0f} %"
+        L += ["", "## Agreement between the experts", "",
+              f"Mean over the {n_exp * (n_exp - 1) // 2} pair{'s' if n_exp > 2 else ''} of experts, with the lowest and "
+              "the highest pair in parentheses. This is the level of agreement one physician reaches with another on "
+              "the same cases.", "",
+              "| Measure | Between experts |", "| --- | ---: |",
+              f"| Screening: agreement (cases without symptoms) | {rng(b['s_agree'], pc)} |",
+              f"| Symptom advice: exact agreement (cases with symptoms) | {rng(b['a_exact'], pc)} |",
+              f"| Symptom advice: weighted kappa | {rng(b['a_kappa'], f2)} |",
+              f"| Risk range: Spearman ρ (all cases) | {rng(b['sp'], f2)} |"]
+    L += ["", "## By case", "",
+          "Each cell gives risk range · screening · symptom advice. Ranges: " + RANGES_EN +
+          ". Screening: E yes, H no. Symptom advice: 0 nothing, 1 family physician if persistent, 2 prompt assessment. "
+          "A cross marks a scored answer that differs from v3.1; screening is scored on the cases without symptoms, "
+          "the symptom advice on the cases with symptoms.", "",
+          "| # | What the case tests | Symptoms | v3.1 6y % | v3.1 | " + " | ".join(names) + " | v2 |",
+          "| --- | --- | :---: | ---: | :---: | " + " | ".join(":---:" for _ in names) + " | :---: |"]
+    for i in ids:
+        k = key[i]
+        cells = []
+        for n in names:
+            e = raters[n].get(i)
+            if e is None:
+                cells.append("–")
+                continue
+            scored = e["adv"] != k["v3_symptom"] if k["symptomatic"] else e["scr"] != k["v3_screen"]
+            answered = e["adv"] is not None if k["symptomatic"] else e["scr"] is not None
+            cells.append(f"{dash(e['band'])} · {eh(e['scr'])} · {dash(e['adv'])}" + (" ✗" if scored and answered else ""))
+        L.append(f"| {i} | {k.get('purpose_en', '')} | {'yes' if k['symptomatic'] else 'no'} | {k['v3_6y']:.2f} | "
+                 f"{C.risk_band(k['v3_6y'])} · {eh(k['v3_screen'])} · {k['v3_symptom']} | " + " | ".join(cells) +
+                 f" | {C.risk_band(k['v2_score'])} · {eh(k['v2_screen'])} · {k['v2_symptom']} |")
+    notes = [(i, n, experts[n][i]["note"]) for i in ids for n in experts if i in experts[n] and experts[n][i]["note"]]
+    if notes:
+        L += ["", "## Experts' notes", ""] + [f"- **{i}, {n}:** {text}" for i, n, text in notes]
     OUT.write_text("\n".join(L) + "\n", encoding="utf-8")
-    print("\n".join(L[:24]))
+    print("\n".join(L[:27]))
     print(f"\nReport: {OUT}")
 
 
