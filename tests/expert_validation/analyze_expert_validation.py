@@ -269,8 +269,27 @@ def main():
         L += ["",
               "*Consensus: the majority answer for screening and the median for the symptom advice and the risk range; "
               "a tie goes to the more cautious answer.*"]
-    L += ["", "## Spring model (v2)", ""] + table("v2", False)
-    L += ["", "*v2 produced a single banded score; mapping it onto the two questions is an approximation.*"]
+    L += ["", "## Spring model (v2)", "",
+          "The spring model gave one score in three bands and no separate advice, so it could not answer the two "
+          "questions of the form. To compare it at all, its output is mapped onto them (run_expert_validation.py):", "",
+          "- **Screening:** yes when the score is in the moderate or high band or the person meets the USPSTF 2021 "
+          "criteria, otherwise no.",
+          "- **Symptom advice:** 2 (prompt assessment) when the person has symptoms and the score is in the high band, "
+          "otherwise 0 (nothing). The mapping can never produce 1 (family physician if the symptoms persist).", "",
+          "This is an approximation, and it shapes two rows of the table. *At most one step apart* means that the "
+          "expert's and the model's advice differ by no more than one step; because v2 answers only 0 or 2, every case "
+          "in which the expert asks for prompt assessment and v2 says nothing counts as two steps apart. v3.1, in turn, "
+          "never answers 0 for a person with symptoms, so it is rarely more than one step from an expert; that row is "
+          "the weakest of the targets, and the under-triage row is the one that compares the two models fairly.", ""]
+    L += table("v2", False)
+    head = names[-1]                      # the consensus when there are several experts, otherwise the one expert
+    r2, r3 = evaluate(raters[head], key, "v2"), evaluate(raters[head], key, "v3")
+    who = "the experts' consensus" if head == "Consensus" else f"expert {head}"
+    L += ["",
+          f"*Against {who}: where prompt assessment was asked for, v2 advised nothing in {lst(r2['under'])} of the "
+          f"{r2['n_a']} cases with symptoms, and v3.1 advised the family physician if the symptoms persist in "
+          f"{lst(r3['under'])}. Rank correlation of the risk: {f2(r2['sp'][0])} for v2, {f2(r3['sp'][0])} for v3.1. "
+          f"Screening agreement: {of(r2['s_agree'], r2['n_s'])} for v2, {of(r3['s_agree'], r3['n_s'])} for v3.1.*"]
     if n_exp >= 2:
         b = between_experts(experts, key)
         rng = lambda v, fmt: "–" if not v else f"{fmt(sum(v) / len(v))} ({fmt(min(v))} to {fmt(max(v))})"

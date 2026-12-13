@@ -29,6 +29,13 @@
 
 ## Spring model (v2)
 
+The spring model gave one score in three bands and no separate advice, so it could not answer the two questions of the form. To compare it at all, its output is mapped onto them (run_expert_validation.py):
+
+- **Screening:** yes when the score is in the moderate or high band or the person meets the USPSTF 2021 criteria, otherwise no.
+- **Symptom advice:** 2 (prompt assessment) when the person has symptoms and the score is in the high band, otherwise 0 (nothing). The mapping can never produce 1 (family physician if the symptoms persist).
+
+This is an approximation, and it shapes two rows of the table. *At most one step apart* means that the expert's and the model's advice differ by no more than one step; because v2 answers only 0 or 2, every case in which the expert asks for prompt assessment and v2 says nothing counts as two steps apart. v3.1, in turn, never answers 0 for a person with symptoms, so it is rarely more than one step from an expert; that row is the weakest of the targets, and the under-triage row is the one that compares the two models fairly.
+
 | Measure | E1 |
 | --- | ---: |
 | **Screening** (cases without symptoms, n = 10) |  |
@@ -48,7 +55,7 @@
 | … or into the range next to it | 11 of 20 |
 | Median difference in ranges, model minus expert | -0.5 |
 
-*v2 produced a single banded score; mapping it onto the two questions is an approximation.*
+*Against expert E1: where prompt assessment was asked for, v2 advised nothing in 5 (V2, V5, V10, V15, V19) of the 10 cases with symptoms, and v3.1 advised the family physician if the symptoms persist in 3 (V10, V13, V19). Rank correlation of the risk: 0.16 for v2, 0.35 for v3.1. Screening agreement: 7 of 10 for v2, 6 of 10 for v3.1.*
 
 ## By case
 
