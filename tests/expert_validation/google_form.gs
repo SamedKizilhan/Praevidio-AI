@@ -14,8 +14,14 @@ var DATA = {
   "about": {
     "title": "Hakkınızda",
     "text": [
-      "Uzmanlık alanı",
-      "Uzmanlıkta kaçıncı yılınız"
+      {
+        "title": "Uzmanlık alanı",
+        "help": ""
+      },
+      {
+        "title": "Uzmanlıkta kaçıncı yılınız",
+        "help": "Uzmanlık eğitiminiz sürüyorsa lütfen belirtin (ör. \"asistan, 2. yıl\")."
+      }
     ],
     "institution": {
       "title": "Kurum",
@@ -310,7 +316,10 @@ function createForm() {
 
   // About the expert
   form.addSectionHeaderItem().setTitle(DATA.about.title);
-  DATA.about.text.forEach(function (title) { form.addTextItem().setTitle(title).setRequired(true); });
+  DATA.about.text.forEach(function (q) {
+    var item = form.addTextItem().setTitle(q.title).setRequired(true);
+    if (q.help) item.setHelpText(q.help);
+  });
   form.addMultipleChoiceItem().setTitle(DATA.about.institution.title)
       .setChoiceValues(DATA.about.institution.options).setRequired(true);
 

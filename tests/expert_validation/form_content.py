@@ -132,6 +132,10 @@ QUESTIONS = [
 
 # ── Google Form only: question titles (they become the column names of the exported answers) ──
 GF_ABOUT_TITLE = "Hakkınızda"
+# Help text under a question of the "about you" block. It is not part of the title, so the column names of the
+# exported answers stay the same. (13 December 2026: a resident answered "2" to the years question, which reads
+# the same as a specialist in the second year after qualifying.)
+GF_ABOUT_HELP = {"Uzmanlıkta kaçıncı yılınız": "Uzmanlık eğitiminiz sürüyorsa lütfen belirtin (ör. \"asistan, 2. yıl\")."}
 GF_CASE_PAGE = "Vaka {k} / {n}"
 GF_Q_RISK = "{id} (a) Önümüzdeki 6 yılda akciğer kanseri tanısı alma olasılığı"
 GF_Q_SCREENING = "{id} (b) Tarama amacıyla düşük doz BT önerir misiniz?"

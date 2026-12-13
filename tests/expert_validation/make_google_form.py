@@ -70,7 +70,8 @@ def form_data(cases: list) -> dict:
         "description": f"{C.SUBTITLE}\n\n{C.GREETING}\n\n{plain(C.INTRO.format(n=n))}",
         "thanks": C.THANKS,
         "about": {"title": C.GF_ABOUT_TITLE,
-                  "text": [lbl for lbl, _ in C.HEADER_FIELDS if lbl != "Tarih"],      # the form records the date itself
+                  "text": [{"title": lbl, "help": C.GF_ABOUT_HELP.get(lbl, "")}             # the form records the date itself
+                           for lbl, _ in C.HEADER_FIELDS if lbl != "Tarih"],
                   "institution": {"title": C.INSTITUTION[0], "options": C.INSTITUTION[1]}},
         "part1": {"title": C.PART1_TITLE, "help": "\n".join(how)},
         "cases": [{"page": C.GF_CASE_PAGE.format(k=k, n=n), "vignette": c["vignette"],
@@ -109,7 +110,10 @@ function createForm() {
 
   // About the expert
   form.addSectionHeaderItem().setTitle(DATA.about.title);
-  DATA.about.text.forEach(function (title) { form.addTextItem().setTitle(title).setRequired(true); });
+  DATA.about.text.forEach(function (q) {
+    var item = form.addTextItem().setTitle(q.title).setRequired(true);
+    if (q.help) item.setHelpText(q.help);
+  });
   form.addMultipleChoiceItem().setTitle(DATA.about.institution.title)
       .setChoiceValues(DATA.about.institution.options).setRequired(true);
 
