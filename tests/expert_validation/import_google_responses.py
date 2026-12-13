@@ -8,6 +8,10 @@ analysis reads. Every respondent becomes one expert, numbered in the order of su
 
   expert_answers.csv            expert, case, risk range (1–6), screening (E/H), symptom advice (0/1/2), note
   expert_part2.csv              specialty, years, institution and the answers to Part 2, one row per expert
+  expert_roles.csv              who each rater is: specialist (chest physician), resident (in chest diseases) or
+                                other (another specialty). A new rater gets a guess from what they wrote about
+                                themselves; CHECK IT, the analysis reports the roles separately. Rows already in
+                                the file are never changed.
   expert_acknowledgements.txt   names of the experts who agreed to be named (not committed)
 
 The downloaded file itself holds names and must not be committed; keep it outside the repository or under
@@ -31,6 +35,8 @@ from make_google_form import part2_items, symptom_options
 ANSWERS = HERE / "expert_answers.csv"
 PART2 = HERE / "expert_part2.csv"
 NAMES = HERE / "expert_acknowledgements.txt"
+ROLES = HERE / "expert_roles.csv"
+RESIDENT_WORDS = ("asistan", "araştırma görevlisi", "arş. gör", "uzmanlık öğrencisi", "ihtisas", "resident")
 ANSWER_COLUMNS = ["expert", "id", "expert_risk_band", "expert_screening", "expert_symptom_advice", "note"]
 
 
@@ -95,6 +101,29 @@ def read_responses(path: Path, case_ids: list) -> list:
     return out
 
 
+def guess_role(about: dict) -> str:
+    """A first guess from the "about you" answers; the person who runs the import confirms it in expert_roles.csv."""
+    text = " ".join(about.values()).replace("İ", "i").replace("I", "ı").lower()
+    if any(w in text for w in RESIDENT_WORDS):
+        return "resident"
+    return "specialist" if "göğüs" in text else "other"
+
+
+def update_roles(guesses: dict) -> dict:
+    """Adds the new raters to expert_roles.csv and returns {expert: (role, is_new)}; known raters keep their role."""
+    known = {}
+    if ROLES.exists():
+        with open(ROLES, encoding="utf-8", newline="") as f:
+            known = {(r.get("expert") or "").strip(): (r.get("role") or "").strip() for r in csv.DictReader(f)}
+    out = {e: (known[e], False) if known.get(e) else (g, True) for e, g in guesses.items()}
+    merged = {**known, **{e: role for e, (role, _) in out.items()}}
+    with open(ROLES, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["expert", "role"])
+        w.writerows(sorted(merged.items(), key=lambda kv: (len(kv[0]), kv[0])))
+    return out
+
+
 def existing_answers() -> list:
     if not ANSWERS.exists():
         return []
@@ -122,9 +151,10 @@ def main(argv):
             kept_part2 = list(csv.DictReader(f))
     first = 1 + max([int(r["expert"][1:]) for r in kept if (r.get("expert") or "")[1:].isdigit()] or [0])
 
-    rows, part2_rows, names = list(kept), list(kept_part2), []
+    rows, part2_rows, names, guesses = list(kept), list(kept_part2), [], {}
     for k, r in enumerate(responses, first):
         eid = f"E{k}"
+        guesses[eid] = guess_role(r["about"])
         rows += [{"expert": eid, "id": cid, "expert_risk_band": a["band"], "expert_screening": a["scr"],
                   "expert_symptom_advice": a["adv"], "note": a["note"]} for cid, a in r["answers"].items()]
         part2_rows.append({"expert": eid, "submitted": r["submitted"].split(" ")[0], **r["about"], **r["part2"],
@@ -147,6 +177,9 @@ def main(argv):
             f.write("\n".join(names) + "\n")
     print(f"{len(responses)} expert(s) read: E{first}" + (f"–E{first + len(responses) - 1}" if len(responses) > 1 else ""))
     print(f"{ANSWERS.name}, {PART2.name}" + (f", {NAMES.name} (not committed)" if names else ""))
+    roles = update_roles(guesses)
+    print(f"Roles ({ROLES.name}): " + ", ".join(f"{e} {role}" + (" [guessed, check]" if new else "")
+                                               for e, (role, new) in roles.items()))
     print("Next: make expert-analyze")
 
 

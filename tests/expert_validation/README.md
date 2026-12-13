@@ -2,7 +2,7 @@
 
 Chest physicians judge twenty fictional cases without seeing the model output; the answers are then compared
 with the risk model. This file fixes the procedure and the success criteria **before any expert answer exists**
-(criteria set on 3 December 2026, amended on 7 December 2026 as listed [below](#amendment-of-7-december-2026)).
+(criteria set on 3 December 2026, amended on 7 and 13 December 2026 as listed [below](#amendment-of-7-december-2026)).
 Nothing here may be changed once the first answer has arrived; later analyses are reported separately as post hoc.
 
 ## Material
@@ -13,7 +13,8 @@ Nothing here may be changed once the first answer has arrived; later analyses ar
 | [`expert_prediction_form.md`](expert_prediction_form.md) | The form given to the expert (Turkish; no model result, no risk band) |
 | [`google_form.gs`](google_form.gs) | Builds the same form as a Google Form, for experts who answer remotely |
 | [`model_answer_key.md`](model_answer_key.md) | Model results for every case; not shown until the form is complete |
-| [`expert_answers.csv`](expert_answers.csv) | The experts' answers: one block of twenty rows per expert (E1, E2, …) |
+| [`expert_answers.csv`](expert_answers.csv) | The raters' answers: one block of twenty rows per rater (E1, E2, …) |
+| [`expert_roles.csv`](expert_roles.csv) | Who each rater is: `specialist` (chest physician), `resident` (in chest diseases) or `other` (another specialty) |
 | `expert_part2.csv` | Specialty, years of practice, type of institution and the answers to Part 2; written by `make expert-import` and not committed (with few experts it could identify them; it is reported in aggregate) |
 | [`expert_comparison.md`](expert_comparison.md) | The comparison, written by `make expert-analyze` |
 
@@ -24,8 +25,8 @@ answer key, and fails if a case text and its evidence disagree. The text of all 
 **Google Form.** Open [script.google.com](https://script.google.com), start a new project, replace its content with
 `google_form.gs` and run `createForm`; the execution log shows the link to send and the link to edit. When the
 answers are in, download them from the form (Yanıtlar → Yanıtları indir) and run
-`make expert-import F=<downloaded file>`, then `make expert-analyze`. The downloaded file contains names and is
-not committed; the import numbers the experts in the order of submission and writes the names of those who agreed
+`make expert-import F=<downloaded file>`, check the role the import guessed for each new rater in
+`expert_roles.csv`, then run `make expert-analyze`. The downloaded file contains names and is not committed; the import numbers the experts in the order of submission and writes the names of those who agreed
 to be named to `expert_acknowledgements.txt`, which is not committed either.
 
 ## The cases
@@ -94,6 +95,13 @@ median for the symptom advice and the risk range, a tie going to the more cautio
 higher advice, the higher range). The agreement of the experts with each other is reported next to it, as the
 yardstick for how far a model can be expected to agree with any one physician.
 
+**Who counts as an expert.** The primary result is that of chest physicians who have completed their specialty
+training: the one chest physician, or the consensus of the chest physicians when there are two or more. A
+resident in chest diseases or a physician of another specialty may fill in the same form; each is reported in a
+column of their own, with the same measures and targets, and is not part of the chest physicians' consensus. A
+second consensus over all raters is reported next to the primary one as a secondary analysis. The role is fixed by
+the person's training status, recorded in `expert_roles.csv` before their answers are imported.
+
 The targets follow conventional levels of agreement and are not taken from a specific study.
 
 ## Amendment of 7 December 2026
@@ -114,6 +122,15 @@ empty template. The model's own answers have been in the repository unchanged si
   session in person the interviewer prevents this.
 - **Several experts.** The form may be answered by more than one physician; the rule for combining their answers
   is given above.
+
+## Amendment of 13 December 2026
+
+The form is no longer filled in by chest physicians only: a resident in the second year of training in chest
+diseases has filled it in, and a specialist in internal medicine may follow. The rule under *Who counts as an
+expert* was added for this reason. It was fixed before the answers of any rater other than a chest physician were
+imported or analysed, and each rater's role follows from their training status, not from their answers. The same
+day a line of help text was added under the form's question on years in the specialty, asking residents to say
+so; the cases and their questions were not touched.
 
 ## Limits
 

@@ -7,7 +7,12 @@ Compares expert_answers.csv with model_answer_key.json (v2 and v3). For every ca
 the 6-year risk falls into (1–6, form_content.RISK_BANDS), a screening answer (yes / no) and a symptom advice
 (0 nothing, 1 family physician if the symptoms persist, 2 prompt assessment). One or several experts.
 
-For each expert, and for the consensus of the experts when there are two or more:
+Who answered is recorded in expert_roles.csv: a chest physician ("specialist"), a resident in chest diseases
+("resident") or a physician of another specialty ("other"). The primary result is that of the chest physicians;
+the other raters are reported next to them and never counted as chest physicians (README.md, 13 December 2026).
+
+For each rater, for the consensus of the chest physicians when there are two or more, and for the consensus of
+all raters when they are not all chest physicians:
 
   * Screening, on the cases without symptoms: agreement, Cohen's kappa with a bootstrap interval,
     and the two kinds of disagreement (model yes / expert no, model no / expert yes)
@@ -19,8 +24,8 @@ For each expert, and for the consensus of the experts when there are two or more
 
 Consensus: the majority answer for screening and the median for the symptom advice and the risk range; a
 tie goes to the more cautious answer (screening yes, the higher advice, the higher range). With two or more
-experts the report also shows how far the experts agree with each other, which is the yardstick for how far
-a model can be expected to agree with any one of them.
+raters the report also shows how far they agree with each other, which is the yardstick for how far a model
+can be expected to agree with any one of them.
 
 The two analysis sets are fixed by the design of the cases (run_expert_validation.py), not by the answers.
 
@@ -39,6 +44,11 @@ sys.path.insert(0, str(HERE))
 import form_content as C
 
 ANSWERS = HERE / "expert_answers.csv"
+ROLES = HERE / "expert_roles.csv"
+# role -> (label in the tables, plural used in the text)
+ROLE_NAMES = {"specialist": ("specialist", "chest physicians"), "resident": ("resident", "residents in chest diseases"),
+              "other": ("other specialty", "physicians of another specialty")}
+SPECIALISTS, ALL_RATERS = "Specialists", "All raters"
 KEY = HERE / "model_answer_key.json"
 OUT = HERE / "expert_comparison.md"
 YES = {"E", "EVET", "Y", "YES", "1"}
@@ -143,6 +153,19 @@ def read_answers(path: Path) -> dict:
     return experts
 
 
+def read_roles(path: Path, experts) -> dict:
+    """{expert: role}. Without the file every rater is taken to be a chest physician (the original protocol);
+    with it, every rater must have a row, so that nobody is counted as a specialist by omission."""
+    if not path.exists():
+        return {e: "specialist" for e in experts}
+    with open(path, encoding="utf-8", newline="") as f:
+        roles = {(r.get("expert") or "").strip(): (r.get("role") or "").strip().lower() for r in csv.DictReader(f)}
+    for e in experts:
+        if roles.get(e) not in ROLE_NAMES:
+            sys.exit(f"{path.name}: give {e} one of the roles {', '.join(ROLE_NAMES)} (found {roles.get(e)!r})")
+    return {e: roles[e] for e in experts}
+
+
 def consensus(experts: dict, ids: list) -> dict:
     out = {}
     for i in ids:
@@ -213,10 +236,24 @@ def main():
         sys.exit(f"{ANSWERS.name} is empty; enter the answers (expert, id, expert_risk_band 1–{N_BANDS}, "
                  "expert_screening E/H, expert_symptom_advice 0/1/2, note) or run make expert-import.")
     ids = [i for i in key if any(i in e for e in experts.values())]
-    raters = dict(experts)
-    if len(experts) >= 2:
-        raters["Consensus"] = consensus(experts, ids)
+    roles = read_roles(ROLES, experts)
+    specialists = {e: a for e, a in experts.items() if roles[e] == "specialist"}
+    label = {e: f"{e} ({ROLE_NAMES[roles[e]][0]})" for e in experts}
+    raters = {label[e]: a for e, a in experts.items()}
+    if len(specialists) >= 2:
+        raters[SPECIALISTS] = consensus(specialists, ids)
+    if len(experts) >= 2 and len(specialists) != len(experts):
+        raters[ALL_RATERS] = consensus(experts, ids)
     names = list(raters)
+    # the column the primary result is read from: the chest physicians' consensus, or the one chest physician
+    if SPECIALISTS in raters:
+        head, who = SPECIALISTS, "the consensus of the chest physicians"
+    elif len(specialists) == 1:
+        head = label[next(iter(specialists))]
+        who = f"the one chest physician, {next(iter(specialists))}"
+    else:
+        head = names[-1]
+        who = "the consensus of all raters" if head == ALL_RATERS else f"the one rater, {next(iter(experts))}"
 
     f2 = lambda x: "–" if x != x else f"{x:.2f}"
     of = lambda share, n: "–" if share != share or not n else f"{round(share * n)} of {n}"
@@ -257,18 +294,27 @@ def main():
         return L
 
     n_exp = len(experts)
+    counts = [(sum(r == role for r in roles.values()), ROLE_NAMES[role][1]) for role in ROLE_NAMES]
+    mix = ", ".join(f"{n} {plural if n != 1 else plural.replace('physicians', 'physician').replace('residents', 'resident')}"
+                    for n, plural in counts if n)
     L = ["# Expert validation: experts against the model", "",
-         f"*{n_exp} expert{'s' if n_exp != 1 else ''}, {len(ids)} cases. Generated by `make expert-analyze`; do not edit by hand.*",
+         f"*{n_exp} rater{'s' if n_exp != 1 else ''} ({mix}), {len(ids)} cases. Generated by `make expert-analyze`; "
+         "do not edit by hand.*", "",
+         f"**Primary result: {who}.** The protocol asks for chest physicians; a rater with another role is reported in "
+         "a column of their own and is not counted among them.",
          "", "## Current model (v3.1)", ""] + table("v3", True)
     L += ["",
           "*Targets were fixed before any answer existed (README.md). Under-triage is the safety criterion. Kappa "
           "(Landis and Koch): below 0.20 slight, 0.21–0.40 fair, 0.41–0.60 moderate, 0.61–0.80 substantial, above 0.80 "
           "almost perfect; with ten cases per question the intervals are wide. A negative median difference in ranges "
           "means the model places the risk lower than the expert.*"]
-    if n_exp >= 2:
+    if SPECIALISTS in raters or ALL_RATERS in raters:
+        cols = [c for c in (SPECIALISTS, ALL_RATERS) if c in raters]
         L += ["",
-              "*Consensus: the majority answer for screening and the median for the symptom advice and the risk range; "
-              "a tie goes to the more cautious answer.*"]
+              " and ".join(f"**{c}**" for c in cols) + (" are" if len(cols) > 1 else " is") + " the consensus of "
+              + ("those groups" if len(cols) > 1 else "that group") + ": the majority answer for screening and the "
+              "median for the symptom advice and the risk range, a tie going to the more cautious answer. With two "
+              "raters every disagreement is a tie, so their consensus is the more cautious of the two answers."]
     L += ["", "## Spring model (v2)", "",
           "The spring model gave one score in three bands and no separate advice, so it could not answer the two "
           "questions of the form. To compare it at all, its output is mapped onto them (run_expert_validation.py):", "",
@@ -282,27 +328,29 @@ def main():
           "never answers 0 for a person with symptoms, so it is rarely more than one step from an expert; that row is "
           "the weakest of the targets, and the under-triage row is the one that compares the two models fairly.", ""]
     L += table("v2", False)
-    head = names[-1]                      # the consensus when there are several experts, otherwise the one expert
     r2, r3 = evaluate(raters[head], key, "v2"), evaluate(raters[head], key, "v3")
-    who = "the experts' consensus" if head == "Consensus" else f"expert {head}"
     L += ["",
           f"*Against {who}: where prompt assessment was asked for, v2 advised nothing in {lst(r2['under'])} of the "
           f"{r2['n_a']} cases with symptoms, and v3.1 advised the family physician if the symptoms persist in "
           f"{lst(r3['under'])}. Rank correlation of the risk: {f2(r2['sp'][0])} for v2, {f2(r3['sp'][0])} for v3.1. "
           f"Screening agreement: {of(r2['s_agree'], r2['n_s'])} for v2, {of(r3['s_agree'], r3['n_s'])} for v3.1.*"]
     if n_exp >= 2:
-        b = between_experts(experts, key)
-        rng = lambda v, fmt: "–" if not v else f"{fmt(sum(v) / len(v))} ({fmt(min(v))} to {fmt(max(v))})"
+        groups = ([("Chest physicians", specialists)] if len(specialists) >= 2 else []) + \
+                 ([(ALL_RATERS, experts)] if len(specialists) != n_exp or len(specialists) < 2 else [])
+        got = [(name, len(g), between_experts(g, key)) for name, g in groups]
+        pairs = lambda n: f"{n * (n - 1) // 2} pair{'s' if n > 2 else ''}"
+        rng = lambda v, fmt: "–" if not v else (fmt(v[0]) if len(v) == 1 else f"{fmt(sum(v) / len(v))} ({fmt(min(v))} to {fmt(max(v))})")
         pc = lambda x: f"{x * 100:.0f} %"
-        L += ["", "## Agreement between the experts", "",
-              f"Mean over the {n_exp * (n_exp - 1) // 2} pair{'s' if n_exp > 2 else ''} of experts, with the lowest and "
-              "the highest pair in parentheses. This is the level of agreement one physician reaches with another on "
-              "the same cases.", "",
-              "| Measure | Between experts |", "| --- | ---: |",
-              f"| Screening: agreement (cases without symptoms) | {rng(b['s_agree'], pc)} |",
-              f"| Symptom advice: exact agreement (cases with symptoms) | {rng(b['a_exact'], pc)} |",
-              f"| Symptom advice: weighted kappa | {rng(b['a_kappa'], f2)} |",
-              f"| Risk range: Spearman ρ (all cases) | {rng(b['sp'], f2)} |"]
+        brow = lambda text, k, fmt: f"| {text} | " + " | ".join(rng(b[k], fmt) for _, _, b in got) + " |"
+        L += ["", "## Agreement between the raters", "",
+              "How far one physician agrees with another on the same cases, without the model: the mean over the pairs "
+              "of raters, with the lowest and the highest pair in parentheses when there is more than one pair.", "",
+              "| Measure | " + " | ".join(f"{name} ({pairs(n)})" for name, n, _ in got) + " |",
+              "| --- | " + " | ".join("---:" for _ in got) + " |",
+              brow("Screening: agreement (cases without symptoms)", "s_agree", pc),
+              brow("Symptom advice: exact agreement (cases with symptoms)", "a_exact", pc),
+              brow("Symptom advice: weighted kappa", "a_kappa", f2),
+              brow("Risk range: Spearman ρ (all cases)", "sp", f2)]
     L += ["", "## By case", "",
           "Each cell gives risk range · screening · symptom advice. Ranges: " + RANGES_EN +
           ". Screening: E yes, H no. Symptom advice: 0 nothing, 1 family physician if persistent, 2 prompt assessment. "
@@ -326,7 +374,7 @@ def main():
                  f" | {C.risk_band(k['v2_score'])} · {eh(k['v2_screen'])} · {k['v2_symptom']} |")
     notes = [(i, n, experts[n][i]["note"]) for i in ids for n in experts if i in experts[n] and experts[n][i]["note"]]
     if notes:
-        L += ["", "## Experts' notes", ""] + [f"- **{i}, {n}:** {text}" for i, n, text in notes]
+        L += ["", "## Raters' notes", ""] + [f"- **{i}, {label[n]}:** {text}" for i, n, text in notes]
     OUT.write_text("\n".join(L) + "\n", encoding="utf-8")
     print("\n".join(L[:27]))
     print(f"\nReport: {OUT}")

@@ -100,7 +100,7 @@ def _responses(path: Path, experts: list) -> Path:
 
 @pytest.fixture
 def workdir(tmp_path, monkeypatch):
-    for mod, names in ((importer, ("ANSWERS", "PART2", "NAMES")), (analysis, ("ANSWERS", "OUT"))):
+    for mod, names in ((importer, ("ANSWERS", "PART2", "NAMES", "ROLES")), (analysis, ("ANSWERS", "OUT", "ROLES"))):
         for name in names:
             monkeypatch.setattr(mod, name, tmp_path / getattr(mod, name).name)
     return tmp_path
@@ -123,7 +123,10 @@ def test_import_and_analysis_with_two_experts(workdir, capsys):
 
     analysis.main()
     report = analysis.OUT.read_text(encoding="utf-8")
-    assert "| Measure | Target | E1 | E2 | Consensus |" in report and "## Agreement between the experts" in report
+    assert importer.ROLES.read_text(encoding="utf-8").split() == ["expert,role", "E1,specialist", "E2,specialist"]
+    assert "| Measure | Target | E1 (specialist) | E2 (specialist) | Specialists |" in report
+    assert "**Primary result: the consensus of the chest physicians.**" in report
+    assert "## Agreement between the raters" in report and "| Measure | Chest physicians (1 pair) |" in report
     assert "| **Targets met** | 5 of 5 | **5 of 5** |" in report                   # E1 answered exactly as the model
     experts = analysis.read_answers(importer.ANSWERS)
     key = {r["id"]: r for r in KEY}
@@ -133,7 +136,7 @@ def test_import_and_analysis_with_two_experts(workdir, capsys):
     assert len(e2["under"]) == n_low == 3 and e2["a_exact"] == 0.7 and e2["b_diff"] == -1    # model below the cautious expert
     both = analysis.evaluate(analysis.consensus(experts, list(key)), key, "v3")
     assert both["under"] == e2["under"]                                             # a tie goes to the more cautious answer
-    assert "- **V3, E1:** akciğer grafisi isterdim" in report
+    assert "- **V3, E1 (specialist):** akciğer grafisi isterdim" in report
 
 
 def test_import_protects_existing_answers_and_reads_the_zip(workdir):
@@ -162,4 +165,47 @@ def test_empty_template_is_not_analysed(workdir):
                                 + "".join(f"E1,{r['id']},,,,\n" for r in KEY), encoding="utf-8")
     assert analysis.read_answers(analysis.ANSWERS) == {}
     with pytest.raises(SystemExit, match="is empty"):
+        analysis.main()
+
+
+def _about(path: Path, edits: dict) -> None:
+    """Rewrites the "about you" answers of the respondents in a downloaded file: {row: {column title: value}}."""
+    rows = list(csv.reader(open(path, encoding="utf-8-sig", newline="")))
+    for n, changes in edits.items():
+        for title, value in changes.items():
+            rows[n][rows[0].index(title)] = value
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
+        csv.writer(f).writerows(rows)
+
+
+def test_a_resident_is_reported_apart_from_the_chest_physicians(workdir):
+    """13 December 2026: a resident filled in the form. The primary result stays with the chest physicians."""
+    src = _responses(workdir / "responses.csv", [(as_model, "Hayır", ""), (cautious, "Hayır", ""), (cautious, "Hayır", "")])
+    _about(src, {2: {"Uzmanlıkta kaçıncı yılınız": "asistan, 2. yıl"}, 3: {"Uzmanlık alanı": "İç hastalıkları"}})
+    importer.main([str(src)])
+    assert importer.ROLES.read_text(encoding="utf-8").split() == ["expert,role", "E1,specialist", "E2,resident", "E3,other"]
+    analysis.main()
+    report = analysis.OUT.read_text(encoding="utf-8")
+    assert "*3 raters (1 chest physician, 1 resident in chest diseases, 1 physician of another specialty), 20 cases." in report
+    assert "| Measure | Target | E1 (specialist) | E2 (resident) | E3 (other specialty) | All raters |" in report
+    assert "**Primary result: the one chest physician, E1.**" in report and "| Specialists |" not in report
+    assert "*Against the one chest physician, E1:" in report and "| Measure | All raters (3 pairs) |" in report
+    # the primary column is untouched by the two cautious raters; the pooled one is not
+    experts, key = analysis.read_answers(importer.ANSWERS), {r["id"]: r for r in KEY}
+    assert analysis.evaluate(experts["E1"], key, "v3")["met"] == 5
+    assert len(analysis.evaluate(analysis.consensus(experts, list(key)), key, "v3")["under"]) == 3
+
+
+def test_a_role_set_by_hand_survives_a_new_import_and_a_missing_role_stops_the_analysis(workdir):
+    src = _responses(workdir / "responses.csv", [(as_model, "Hayır", ""), (cautious, "Hayır", "")])
+    importer.ROLES.write_text("expert,role\nE1,specialist\nE2,resident\n", encoding="utf-8")   # E2 wrote only "2"
+    importer.main([str(src)])
+    assert importer.ROLES.read_text(encoding="utf-8").split() == ["expert,role", "E1,specialist", "E2,resident"]
+    importer.main([str(src), "--replace"])
+    assert "E2,resident" in importer.ROLES.read_text(encoding="utf-8")
+    analysis.main()
+    report = analysis.OUT.read_text(encoding="utf-8")
+    assert "| E1 (specialist) | E2 (resident) | All raters |" in report and "| Measure | All raters (1 pair) |" in report
+    analysis.ROLES.write_text("expert,role\nE1,specialist\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="give E2 one of the roles"):
         analysis.main()
