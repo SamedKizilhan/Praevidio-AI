@@ -347,6 +347,21 @@ def test_result_gives_plain_reasons_and_the_summary_speaks_them(client):
     msg = res["screening"]["message_tr"]                            # 62, 30 pack-years, current smoker: eligible
     assert res["screening"]["eligible"] is True and "LDCT" not in msg and "ADAY" not in msg
     assert "tarama ölçütlerini karşılıyor" in msg and "30 paket-yıl" in msg
+    # smoking projection as numbers for the screen: both belong to the same age, shown in the card's heading
+    assert res["projection_age"] == 67 and res["projection_continue_6y"] > res["projection_quit_6y"] > 0
+    tr = lambda x: (f"{x:.2f}" if x < 10 else f"{x:.1f}").replace(".", ",")
+    assert f"%{tr(res['projection_continue_6y'])}" in res["projection_message_tr"]
+    assert f"%{tr(res['projection_quit_6y'])}" in res["projection_message_tr"]
+
+
+def test_never_smoker_has_no_smoking_projection(client):
+    _, turn = _start(client)
+    out = None
+    for answer in ["45 yaşında kadınım", "hiç içmedim", "evet"] + ["hayır"] * 10 + ["Ankara"]:
+        out = turn(answer)
+    assert out["status"] == "finished"
+    res = out["result"]
+    assert res["projection_age"] is None and res["projection_continue_6y"] is None and res["projection_message_tr"] is None
 
 
 def test_interface_ids_used_by_the_script_exist_in_the_page():

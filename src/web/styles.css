@@ -162,6 +162,9 @@ body[data-voice="speaking"] .mic-status { color: var(--brand); }
 .freq-num { flex: 0 0 auto; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
 .freq .small { margin: 8px 0 0; }
 .note p:last-child { margin: 0; }
+.pair-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.pair-row + .pair-row { border-top: 1px solid var(--line); }
+.pair-row strong { font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .actions { display: grid; gap: 10px; margin-top: 4px; }
 #view-result > .disclaimer { margin: 0; background: none; padding: 0 4px; text-align: center; }
 

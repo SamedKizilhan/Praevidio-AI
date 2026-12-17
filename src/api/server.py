@@ -135,6 +135,9 @@ class Result(BaseModel):
     frequency_peer: Optional[float] = Field(None, description="Aynı paydada risk etkensiz yaşıtlarda kaç kişi")
     frequency_message_tr: Optional[str] = None
     projection_message_tr: Optional[str] = Field(None, description="Aktif içici: devam / bugün bırakma projeksiyonu")
+    projection_age: Optional[float] = Field(None, description="Projeksiyonun yapıldığı yaş (50, ya da bugünkü yaş + 5)")
+    projection_continue_6y: Optional[float] = Field(None, description="O yaşta, içmeye devam ederse 6 yıllık risk, %")
+    projection_quit_6y: Optional[float] = Field(None, description="O yaşta, bugün bırakırsa 6 yıllık risk, %")
     symptom_level: Optional[str] = Field(None, description="none | low | elevated (bugünkü belirtiler, eşik PPV %3)")
     symptom_now: Optional[float] = Field(None, description="Bugünkü belirtilerin akciğer kanserine bağlı olma olasılığı, %")
     symptom_message_tr: Optional[str] = None
@@ -200,6 +203,9 @@ def _result(sess: Session) -> Optional[Result]:
         frequency_peer=(r.get("frequency") or {}).get("peer"),
         frequency_message_tr=(r.get("frequency") or {}).get("message_tr"),
         projection_message_tr=(r.get("projection") or {}).get("message_tr"),
+        projection_age=(r.get("projection") or {}).get("age"),
+        projection_continue_6y=(r.get("projection") or {}).get("continue_6y"),
+        projection_quit_6y=(r.get("projection") or {}).get("quit_6y"),
         symptom_level=(r.get("symptom_assessment") or {}).get("level"),
         symptom_now=(r.get("symptom_assessment") or {}).get("percent"),
         symptom_message_tr=(r.get("symptom_assessment") or {}).get("message_tr"),

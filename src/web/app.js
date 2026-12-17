@@ -394,7 +394,15 @@ function renderResult(r) {
   setText("relative", r.relative_message_tr ? "Riskiniz: " + r.relative_message_tr.charAt(0).toLowerCase() + r.relative_message_tr.slice(1) : "");
 
   // 3) Ayrıntılar: yalnız söyleyecek bir şey varsa
-  setText("projection", r.projection_message_tr, "projection-card");
+  // Sigara projeksiyonu: tek cümle yerine başlıkta yaş, altında iki sayı. Cümle bugünkü riskin hemen altında
+  // durunca "bırakırsam %0,19, şimdi %0,16, artıyor mu?" diye okunuyordu (13 Ara 2026); iki sayı da o yaşa ait.
+  const proj = r.projection_age != null && r.projection_continue_6y != null && r.projection_quit_6y != null;
+  $("projection-card").hidden = !proj;
+  if (proj) {
+    $("projection-title").textContent = `${Number(r.projection_age).toLocaleString("tr-TR")} yaşına geldiğinizde 6 yıllık riskiniz`;
+    $("projection-continue").textContent = pct(r.projection_continue_6y);
+    $("projection-quit").textContent = pct(r.projection_quit_6y);
+  }
   // Risk yüzdesi eşiğin altında ama yaş + sigara ölçütü taramaya uygun olabilir: iki cümle çelişkili okunmasın
   let scr = (r.screening && r.screening.eligible === true)
     ? (r.screening.message_tr || "Yaşınız ve sigara öykünüz düşük doz akciğer tomografisiyle tarama ölçütlerini karşılıyor.") : "";
