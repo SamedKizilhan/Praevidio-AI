@@ -56,6 +56,7 @@ def build_pdf(cases: list, out_path: Path) -> str:
         "sub": st("sub", fontSize=9, leading=12, textColor=GREY),
         "h": st("h", fontSize=13, leading=16, fontName="PF-B", spaceBefore=6, spaceAfter=4),
         "body": st("body", fontSize=10, leading=14),
+        "intro": st("intro", fontSize=9.6, leading=13),
         "small": st("small", fontSize=8.5, leading=11.5),
         "case": st("case", fontSize=10, leading=13.5),
         "th": st("th", fontSize=8.5, leading=10.5, fontName="PF-B"),
@@ -163,28 +164,28 @@ def build_pdf(cases: list, out_path: Path) -> str:
                 super().showPage()
             super().save()
 
-    story = [P(C.TITLE, "title"), P(C.SUBTITLE, "sub"), Spacer(1, 5 * mm),
+    story = [P(C.TITLE, "title"), P(C.SUBTITLE, "sub"), Spacer(1, 3.5 * mm),
              Inline([("blank", lbl + ":", w * mm, "") for lbl, w in C.HEADER_FIELDS], size=9.5, gap=5 * mm, line_h=7.5 * mm),
              Inline([("blank", C.INSTITUTION[0] + ":", 0, "")] + [("check", o) for o in C.INSTITUTION[1]], size=9.5,
                     gap=4 * mm, line_h=7.5 * mm),
-             Spacer(1, 2.5 * mm), P(C.GREETING), Spacer(1, 1 * mm), P(C.INTRO.format(n=len(cases))), Spacer(1, 1.5 * mm),
+             Spacer(1, 1.5 * mm), P(C.GREETING), Spacer(1, 1 * mm), P(C.INTRO.format(n=len(cases)), "intro"), Spacer(1, 1 * mm),
              P(C.PART1_TITLE, "h"), P(C.PART1_LEAD), Spacer(1, 1.5 * mm)]
     how = []
     key_style = TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 6),
                             ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1)])
     for letter, head, text in C.INSTRUCTIONS:
-        how += [P(f"**({letter}) {head}.** {text}"), Spacer(1, 1.5 * mm)]
+        how += [P(f"**({letter}) {head}.** {text}"), Spacer(1, 1 * mm)]
         if letter == "a":                      # the six ranges, three to a row: number, per cent, natural frequency
             cells = [[P(f"**{code}**"), P(f"{pct} · *{freq}*", "small")] for code, pct, freq in C.RISK_BANDS]
             half = (len(cells) + 1) // 2
             bands = Table([cells[i] + cells[i + half] for i in range(half)],
                           colWidths=[8 * mm, (W - 16) / 2 - 8 * mm] * 2)
             bands.setStyle(key_style)
-            how += [bands, Spacer(1, 2 * mm)]
+            how += [bands, Spacer(1, 1.5 * mm)]
     adv = Table([[P(f"**{k}**"), P(v)] for k, v in C.SYMPTOM_ADVICE.items()], colWidths=[8 * mm, W - 16 - 14 * mm])
     adv.setStyle(key_style)
-    how += [adv, Spacer(1, 2 * mm), P(C.ASSUMPTION_NOTE)]
-    story += [boxed(how, W), Spacer(1, 3 * mm)]
+    how += [adv, Spacer(1, 1.5 * mm), P(C.ASSUMPTION_NOTE)]
+    story += [boxed(how, W), Spacer(1, 2 * mm)]
     ab = Table([[P(f"**{a}**", "small"), P(t, "small")] for a, t in C.ABBREVIATIONS], colWidths=[24 * mm, W - 24 * mm])
     ab.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
                             ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5),

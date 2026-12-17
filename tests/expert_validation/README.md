@@ -132,6 +132,11 @@ imported or analysed, and each rater's role follows from their training status, 
 day a line of help text was added under the form's question on years in the specialty, asking residents to say
 so; the cases and their questions were not touched.
 
+**15 December 2026.** The introduction of the form was reworded, because a reader took its first sentence to mean
+that they were expected to take part in a voice interview. It now says what the app does, that the reader is only
+asked to read the twenty cases and mark three answers for each, and that they may be named in the acknowledgements.
+The cases, the questions and the answer options are unchanged.
+
 ## Limits
 
 A few experts at most, twenty cases and fictional vignettes: the result shows where the model and a clinician agree and

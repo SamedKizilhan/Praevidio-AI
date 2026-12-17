@@ -17,11 +17,16 @@ HEADER_FIELDS = [("Tarih", 26), ("Uzmanlık alanı", 40), ("Uzmanlıkta kaçınc
 INSTITUTION = ("Kurum", ["Üniversite hastanesi", "Eğitim ve araştırma hastanesi", "Devlet hastanesi", "Özel"])
 
 GREETING = "Değerli Hocam,"
-INTRO = ("Praevidio AI, sesli bir görüşmeyle toplanan yaş, sigara öyküsü, risk etkenleri ve belirtilerden akciğer "
-         "kanseri **risk farkındalığı** sağlamayı amaçlayan bir bitirme projesidir; tanı aracı değildir. Modelin klinik "
-         "yargıyla ne kadar uyumlu olduğunu ölçmek için sizden {n} kurgusal vakayı değerlendirmenizi rica ediyoruz. "
-         "Formu doldururken modelin sonuçlarını görmeyeceksiniz; karşılaştırmayı sonradan biz yapacağız. Doğru ya da "
-         "yanlış cevap yoktur, klinik kanaatiniz yeterlidir. Yaklaşık süre: 30–35 dakika.")
+# Reworded on 15 December 2026: the first sentence used to open with "sesli bir görüşmeyle …", and a reader asked
+# whether they were expected to take part in a voice interview. The text now says what the app does, then what
+# the reader is asked to do, and mentions the acknowledgement. The cases and the questions are unchanged.
+INTRO = ("Praevidio AI, kullanıcısına yaşını, sigara öyküsünü, risk etkenlerini ve belirtilerini sorup akciğer kanseri "
+         "açısından ona uygun adımı öneren bir **risk farkındalığı** uygulamasıdır; tanı aracı değildir. **Sizden "
+         "uygulamayı kullanmanız istenmiyor; yalnızca bu formdaki {n} kısa, kurgusal vakayı okuyup her biri için üç "
+         "soruyu işaretlemeniz yeterli.** Amaç, uygulamanın önerilerinin klinik yargıyla ne kadar örtüştüğünü ölçmek; "
+         "uygulamanın sonuçlarını formda görmeyeceksiniz. Doğru ya da yanlış cevap yoktur, klinik kanaatiniz "
+         "yeterlidir. Yaklaşık süre: 30–35 dakika. Adınızın projenin teşekkür bölümünde yer almasını isterseniz formun "
+         "sonunda \"Evet\"i seçip adınızı yazmanız yeterlidir.")
 
 PART1_TITLE = "Bölüm 1 — Vakalar"
 PART1_LEAD = "Her vaka için lütfen üç şey belirtin:"

@@ -9,7 +9,7 @@
 
 var DATA = {
   "title": "Praevidio AI — Uzman Değerlendirme Formu",
-  "description": "Boğaziçi Üniversitesi, Bilgisayar Mühendisliği Bölümü · Bitirme projesi (CMPE 492)\n\nDeğerli Hocam,\n\nPraevidio AI, sesli bir görüşmeyle toplanan yaş, sigara öyküsü, risk etkenleri ve belirtilerden akciğer kanseri risk farkındalığı sağlamayı amaçlayan bir bitirme projesidir; tanı aracı değildir. Modelin klinik yargıyla ne kadar uyumlu olduğunu ölçmek için sizden 20 kurgusal vakayı değerlendirmenizi rica ediyoruz. Formu doldururken modelin sonuçlarını görmeyeceksiniz; karşılaştırmayı sonradan biz yapacağız. Doğru ya da yanlış cevap yoktur, klinik kanaatiniz yeterlidir. Yaklaşık süre: 30–35 dakika.",
+  "description": "Boğaziçi Üniversitesi, Bilgisayar Mühendisliği Bölümü · Bitirme projesi (CMPE 492)\n\nDeğerli Hocam,\n\nPraevidio AI, kullanıcısına yaşını, sigara öyküsünü, risk etkenlerini ve belirtilerini sorup akciğer kanseri açısından ona uygun adımı öneren bir risk farkındalığı uygulamasıdır; tanı aracı değildir. Sizden uygulamayı kullanmanız istenmiyor; yalnızca bu formdaki 20 kısa, kurgusal vakayı okuyup her biri için üç soruyu işaretlemeniz yeterli. Amaç, uygulamanın önerilerinin klinik yargıyla ne kadar örtüştüğünü ölçmek; uygulamanın sonuçlarını formda görmeyeceksiniz. Doğru ya da yanlış cevap yoktur, klinik kanaatiniz yeterlidir. Yaklaşık süre: 30–35 dakika. Adınızın projenin teşekkür bölümünde yer almasını isterseniz formun sonunda \"Evet\"i seçip adınızı yazmanız yeterlidir.",
   "thanks": "Değerli katkınız için teşekkür ederiz.",
   "about": {
     "title": "Hakkınızda",
