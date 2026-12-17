@@ -67,7 +67,7 @@ EXTENDED_KEYWORDS = {
         "dispne", "nefes darlığı çekiyorum",
     ],
     "CHEST_PAIN": [
-        "göğüs ağrısı", "göğsüm ağrıyor", "göğsümde baskı",
+        "göğüs ağrısı", "göğüs ağrı", "göğsüm ağrı", "göğsümde ağrı", "göğsümde bir ağrı", "göğsümde baskı",
         "göğsümde sızı", "ciğerlerim ağrıyor", "göğüs bölgesinde ağrı",
     ],
     "WHEEZING": [

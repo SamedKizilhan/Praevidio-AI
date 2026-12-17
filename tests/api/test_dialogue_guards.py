@@ -235,7 +235,7 @@ from nlp.symptom_extractor import extract_open_answer  # noqa: E402
     ("3 yıldır öksürüyorum ve sigara içiyorum", {"COUGHING": 1, "SMOKING": 1}),
     ("sigara içmiyorum ama 2 aydır öksürüyorum", {"COUGHING": 1, "SMOKING": 0, "_pack_years": 0}),
     ("62 yaşındayım erkek kardeşim kanserden öldü, halsizim", {"FATIGUE": 1, "_age_exact": 62, "AGE": 2}),  # not his sex,
-    ("göğsümde ağrı var, kilo verdim", {"WEIGHT_LOSS": 1}),                                                # not Ağrı
+    ("göğsümde ağrı var, kilo verdim", {"CHEST_PAIN": 1, "WEIGHT_LOSS": 1}),                               # not Ağrı
     ("babam akciğer kanserinden öldü, ben de öksürüyorum", {"COUGHING": 1, "FAMILY_HISTORY": 1}),
     ("ailemde akciğer kanseri yok, şikâyetim de yok", {"FAMILY_HISTORY": 0}),
     ("20 yıl tersanede çalıştım, nefes nefese kalıyorum", {"SHORTNESS_OF_BREATH": 1, "ASBESTOS": 1}),
@@ -436,3 +436,22 @@ def test_client_releases_the_microphone_and_clears_old_audio():
     start = script.split("async function startSession(mode) {", 1)[1].split("\n}", 1)[0]
     assert "resetPlayer()" in start
     assert not re.search(r'\$\("player"\)\.play\(\)', script)        # never "play whatever is still loaded"
+
+
+@pytest.mark.parametrize("text", ["bir aydır öksürüğüm ve göğüs ağrım var", "göğsümde ağrı var", "göğüs ağrılarım oluyor",
+                                  "göğsüm ağrıyor"])
+def test_everyday_ways_of_saying_chest_pain(text):
+    """Found while preparing the usability cards (17 December 2026): "göğüs ağrım var" was not recognised."""
+    assert extract_open_answer(text, "keyword").get("CHEST_PAIN") == 1
+    assert extract_open_answer("öksürüyorum ama göğüs ağrım yok", "keyword") == {"COUGHING": 1, "CHEST_PAIN": 0}
+
+
+def test_microphone_opens_before_the_question_ends_and_early_speech_is_not_noise():
+    """17 December 2026, first outside user: people answer the moment the question stops. The recording used to
+    start only after the audio file had ended, and speech during the first 300 ms was measured as room noise,
+    which raised the threshold above the speech and discarded the answer."""
+    script = (ROOT / "src" / "web" / "app.js").read_text(encoding="utf-8")
+    assert "prerollMs" in script and "startRecording(true, true)" in script        # armed while the question plays
+    assert "if (!preroll) stopAudio();" in script                                   # the question is not cut off
+    assert "if (S.playing) { t0 = now; lastVoice = now; return; }" in script        # the clock starts when it ends
+    assert "rms > Math.max(VAD.speechLevel" in script and "S.noiseFloor" in script  # speech is not taken for noise

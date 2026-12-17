@@ -10,7 +10,9 @@ const CFG = {
   nlp: params.get("nlp") || null,              // ?nlp=llm | keyword (boşsa sunucu varsayılanı)
   token: params.get("token") || "",            // sunucu PRAEVIDIO_API_TOKEN kullanıyorsa
 };
-const VAD = { maxMs: 30000, noSpeechMs: 8000, silenceMs: 1600, minLevel: 0.012, blindMaxMs: 12000 };
+const VAD = { maxMs: 30000, noSpeechMs: 8000, silenceMs: 1600, minLevel: 0.012, blindMaxMs: 12000,
+              speechLevel: 0.03,     // ilk 300 ms'de bu düzeyin üstü ortam gürültüsü değil, konuşmadır
+              prerollMs: 450 };      // mikrofon, sorunun sesi bitmeden bu kadar önce açılır
 
 const S = {                                    // istemci durumu
   sid: null, status: null, hint: "", busy: false,
@@ -109,6 +111,13 @@ function playNext() {
       S.playing = true; voice("speaking");
       const p = $("player");
       p.onended = step; p.onerror = step;
+      // Kullanıcı soru biter bitmez konuşmaya başlıyor; kayıt ancak ses dosyası bittikten sonra açılınca ilk
+      // heceler kaçıyordu (17 Ara 2026). Son sorunun sesi bitmeden az önce kayıt başlatılır; düzey ölçümü
+      // ses gerçekten bitene kadar bekler (startRecording içindeki S.playing denetimi).
+      p.ontimeupdate = () => {
+        if (!S.armMic || S.audioQueue.length || !isFinite(p.duration)) return;
+        if ((p.duration - p.currentTime) * 1000 <= VAD.prerollMs) { S.armMic = false; startRecording(true, true); }
+      };
       p.src = url;
       p.play().catch(step);                   // otomatik oynatma engellenirse sıradakine geç
     };
@@ -117,7 +126,7 @@ function playNext() {
   });
 }
 function stopAudio() {
-  S.audioQueue = []; const p = $("player"); p.pause(); p.onended = null; S.playing = false;
+  S.audioQueue = []; S.armMic = false; const p = $("player"); p.pause(); p.onended = null; p.ontimeupdate = null; S.playing = false;
   if (document.body.dataset.voice === "speaking") voice("idle");
 }
 // Oynatıcıyı boşalt: durdurulan ses oynatıcıda kalırsa bir sonraki play() onu KALDIĞI YERDEN sürdürür
@@ -169,8 +178,10 @@ async function handleTurn(data) {
     toast(data.status === "expired" ? "Oturumun süresi doldu. Yeniden başlayalım." : "Bir hata oluştu: " + (data.error || ""));
     return;
   }
+  S.armMic = S.mode === "voice" && S.status === "awaiting_input";    // son ses biterken mikrofonu erken aç
   await enqueueAudio(urls);
-  if (S.mode === "voice" && S.status === "awaiting_input" && !S.busy) startRecording(true);
+  S.armMic = false;
+  if (S.mode === "voice" && S.status === "awaiting_input" && !S.busy) startRecording(true);   // erken açıldıysa bir şey yapmaz
 }
 
 async function startSession(mode) {
@@ -255,16 +266,18 @@ function deviceTag() {
   return `${os}/${br}`;
 }
 
-async function startRecording(auto = false) {
+async function startRecording(auto = false, preroll = false) {
   if (S.recording || S.busy || S.status !== "awaiting_input") return;
   if (!micSupported()) {
     toast("Ses kaydı için güvenli bağlantı (https veya localhost) gerekir. Yazılı görüşmeye geçtik.", 6000);
     setMode("text"); return;
   }
-  stopAudio();
+  if (!preroll) stopAudio();                      // erken açılışta sorunun son hecesi çalmaya devam eder
+  S.recording = true;                             // aşağıdaki await sırasında ikinci bir kayıt başlamasın
   let stream;
   try { stream = await ensureStream(); }
-  catch { toast("Mikrofon izni verilmedi. Yazılı görüşmeye geçtik."); setMode("text"); return; }
+  catch { S.recording = false; toast("Mikrofon izni verilmedi. Yazılı görüşmeye geçtik."); setMode("text"); return; }
+  if (S.busy || S.status !== "awaiting_input") { S.recording = false; return; }   // bu arada bir düğmeye basıldı
 
   const mime = pickMime();
   const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
@@ -286,7 +299,7 @@ async function startRecording(auto = false) {
     else { an.getByteTimeDomainData(bbuf); for (const b of bbuf) { const v = (b - 128) / 128; sum += v * v; } }
     return Math.sqrt(sum / an.fftSize);
   };
-  const t0 = performance.now(); let noise = 0, nSamples = 0, lastVoice = t0;
+  let t0 = performance.now(), noise = 0, nSamples = 0, lastVoice = t0, floor = null;
 
   const finish = (discard, silent = false) => {
     if (stopped) return; stopped = true;
@@ -320,7 +333,18 @@ async function startRecording(auto = false) {
   const timer = setInterval(() => {
     const rms = level(), now = performance.now();
     maxRms = Math.max(maxRms, rms);
-    if (now - t0 < 300) { noise += rms; nSamples++; return; }
+    if (S.playing) { t0 = now; lastVoice = now; return; }     // soru hâlâ çalıyor: saat ses bitince başlar
+    if (now - t0 < 300) {
+      // Ortam gürültüsü ölçülür. Kullanıcı bu sırada konuşmaya başladıysa sesi gürültü sayılmaz: eskiden eşik
+      // konuşmanın üstüne çıkıyor, konuşma "duyulmadı" sayılıp kayıt atılıyordu.
+      if (rms > Math.max(VAD.speechLevel, (S.noiseFloor || 0) * 4)) { spoke = true; lastVoice = now; }
+      else { noise += rms; nSamples++; }
+      return;
+    }
+    if (floor === null) {                                     // ölçüm penceresi bitti: bu oturumun gürültü tabanı
+      floor = nSamples ? noise / nSamples : (S.noiseFloor || 0);
+      if (nSamples) S.noiseFloor = floor;
+    }
     if (!blind && now - t0 > 1500 && maxRms < 0.0008) {       // ölçüm çalışmıyor → elle durdurma moduna geç
       blind = true;
       voice("listening", "Dinliyorum… Bitirince mikrofona dokunun.");
@@ -332,7 +356,7 @@ async function startRecording(auto = false) {
       voice("listening");
     }
     if (blind) { if (now - t0 > VAD.blindMaxMs) finish(false); return; }
-    thr = Math.max(VAD.minLevel, (nSamples ? noise / nSamples : 0) * 2.5);
+    thr = Math.max(VAD.minLevel, floor * 2.5);
     if (rms > thr) { spoke = true; lastVoice = now; }
     if (spoke && now - lastVoice > VAD.silenceMs) finish(false);
     else if (!spoke && now - t0 > VAD.noSpeechMs) finish(true);

@@ -5,10 +5,13 @@ Praevidio AI — SUS-TR scoring
 ==============================
 sus_answers.csv -> SUS score per participant (0-100), mean, standard deviation, 95 % confidence
 interval, the curved grading scale of Sauro and Lewis (2016), the means of the extra questions
-(E1-E4) and the task success rates. Output: tests/usability/sus_results.md
+(E1-E4), the task success rates, how long the interview took and what participants said the app
+advised them to do. Output: tests/usability/sus_results.md
 
-CSV columns: participant, age_group, card, s1..s10 (1-5), e1..e4 (1-5),
-             g1..g6 (✓ / ~ / ✗ or 1 / 0.5 / 0; empty = task not given)
+CSV columns: participant, age_group, card, device, minutes, reasks, buttons, s1..s10 (1-5), e1..e4 (1-5),
+             g1..g6 (1 unaided / 0.5 with help / 0 failed, or ✓ / ~ / ✗; empty = task not given),
+             g5_said, g6_said (the participant's own words), liked, hard
+The tasks are defined in session_content.py; G5 and G6 are the two comprehension questions.
 Run: python tests/usability/score_sus.py   (or: make sus)
 """
 import csv
@@ -77,10 +80,32 @@ def main():
     for c, lbl in labels.items():
         m, k = avg(c)
         L.append(f"| {lbl} | {'–' if m is None else f'{m:.1f}'} | {k} |")
-    L += ["", "## Task success", "", "| Task | Success (unaided = 1, with help = 0.5) | n |", "| --- | ---: | ---: |"]
-    for g in ("g1", "g2", "g3", "g4", "g5", "g6"):
+    tasks = {"g1": "Completes the voice interview", "g2": "Corrects the age at the confirmation",
+             "g3": "Answers \"I don't know\"", "g4": "Asks what a term means",
+             "g5": "Says what the result screen advises", "g6": "Says what the report advises"}
+    L += ["", "## Task success", "",
+          "| Task | Unaided | With help | Failed | Success (unaided = 1, with help = 0.5) | n |",
+          "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    for g, name in tasks.items():
         v = [TASK[r[g].strip()] for r in rows if (r.get(g) or "").strip() in TASK]
-        L.append(f"| {g.upper()} | {'–' if not v else f'{100*sum(v)/len(v):.0f} %'} | {len(v)} |")
+        L.append(f"| {g.upper()} {name} | {v.count(1.0)} | {v.count(0.5)} | {v.count(0.0)} | "
+                 f"{'–' if not v else f'{100*sum(v)/len(v):.0f} %'} | {len(v)} |")
+    L += ["", "## The interview", "", "| Measure | Mean | Lowest – highest | n |", "| --- | ---: | ---: | ---: |"]
+    for col, name in (("minutes", "Minutes from start to the result screen"),
+                      ("reasks", "Times the app asked again because it had not understood"),
+                      ("buttons", "Times a quick-reply button or typing replaced speech")):
+        v = [float(r[col].replace(",", ".")) for r in rows if (r.get(col) or "").strip()]
+        L.append(f"| {name} | {'–' if not v else f'{sum(v)/len(v):.1f}'} | {'–' if not v else f'{min(v):g} – {max(v):g}'} | {len(v)} |")
+    said = [(r["participant"], r.get("card", ""), (r.get("g5_said") or "").strip(), (r.get("g6_said") or "").strip()) for r in rows]
+    if any(a or b for _, _, a, b in said):
+        L += ["", "## What participants said the app advised", "",
+              "In the participants' own words (Turkish), after the result screen and after reading the report.", "",
+              "| Code | Card | After the result screen | After the report |", "| --- | --- | --- | --- |"]
+        L += [f"| {k} | {c} | {a or '–'} | {b or '–'} |" for k, c, a, b in said]
+    notes = [(r["participant"], (r.get("liked") or "").strip(), (r.get("hard") or "").strip()) for r in rows]
+    if any(a or b for _, a, b in notes):
+        L += ["", "## Open questions", "", "| Code | Liked most | Found hardest |", "| --- | --- | --- |"]
+        L += [f"| {k} | {a or '–'} | {b or '–'} |" for k, a, b in notes]
     OUT.write_text("\n".join(L) + "\n", encoding="utf-8")
     print("\n".join(L[:12]))
     print(f"\nReport: {OUT}")

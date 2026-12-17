@@ -2,49 +2,58 @@
 
 *English first; the Turkish original, including the texts that are read to participants, follows below.*
 
-**Purpose.** To measure how easy the Praevidio AI mobile web app (an installable PWA) is to use with a standard scale (SUS), to see whether users understand the result correctly, and to find problems to fix. Planned dates: **18 November – 4 December 2026**, after the phone trials.
+**Purpose.** To see whether people of different ages can complete the voice interview on their own, what happens when the app mishears them or they need to correct or ask something, and above all whether they understand what the result and the report tell them to do. Ease of use is measured with a standard scale (SUS). Sessions: **18–20 December 2026**, on the frozen application.
 
-**Participants.** Five to eight adult volunteers; at least one over 50 (the target group) and at least one with little experience of technology. Five participants are enough to reveal most usability problems; with a sample of this size the SUS score is indicative only.
+**Participants.** Five to eight adult volunteers; at least two over 50 (the target group) and at least one with little experience of technology. Five participants reveal most usability problems; with a sample of this size the SUS score is indicative only.
 
-**Ethics and privacy.** Participants **do not give their own health information**; they answer as the fictional person on a case card. A participant code (K1, K2, …) is used instead of a name.
+**Ethics and privacy.** Participants **do not give their own health information**; they answer as the fictional person on a case card. A participant code (K1, K2, …) is used instead of a name. Transcripts of the sessions stay on the developer's machine and are not committed.
+
+## Material
+
+| File | Role |
+| --- | --- |
+| [`session_content.py`](session_content.py) | Cards, tasks and the advice the app is expected to give, as data |
+| `usability_session_pack.pdf` | Printable pack: observer's checklist, cards, observation form, questionnaire (`python tests/usability/make_session_pack.py`; not committed) |
+| [`sus_tr_questionnaire.md`](sus_tr_questionnaire.md) | The questionnaire: SUS-TR and four app-specific statements |
+| [`sus_answers.csv`](sus_answers.csv) | One row per participant, entered after the session |
+| [`sus_results.md`](sus_results.md) | The results, written by `make sus` |
 
 ## Procedure (about 20 minutes per participant)
 
-1. **Information and consent (2 min).** The information text is read aloud and verbal consent is obtained.
-2. **Case card (1 min).** The participant receives one of the cards.
-3. **Tasks (10–12 min).** The participant performs the tasks while thinking aloud; the observer does not help and only takes notes.
-4. **Questionnaire (3 min).** [`sus_tr_questionnaire.md`](sus_tr_questionnaire.md): Part 1 is SUS-TR, Part 2 has four app-specific questions.
-5. **Short interview (2 min).** Open questions.
+1. **Information and consent.** The information text is read aloud and verbal consent is obtained.
+2. **Case card.** The participant receives one card and reads it; the four rules on the card are read together.
+3. **Interview.** The participant starts the voice interview and answers as the person on the card. The observer does not help: after ten seconds without progress one sentence of help is given and the task is marked "with help". The observer times the interview and counts how often the app asks again and how often a button or typing replaces speech.
+4. **Comprehension, twice.** On the result screen the observer asks "What are you advised to do?"; after the participant has opened and read the doctor's report, "According to this report, what are you advised to do now?". Both answers are written down word for word.
+5. **Questionnaire and two open questions.**
 
-The information text tells participants that the app is being tested and not they themselves, that taking part is voluntary and can be stopped at any time, that they will answer as the person on the card and not with their own health information, that their speech is processed on OpenAI's servers for transcription and the recordings are deleted after the test, and that their name is not used anywhere. The Turkish wording is in the Turkish section.
+## Case cards
 
-## Fictional case cards
+Every card asks the participant to do three things during the interview: correct the age when the app reads back the summary, answer "I don't know" to the question about wheezing, and ask what COPD means. The cards cover the three kinds of result; K-E is the case in which the page shows "below the screening threshold" next to the advice to see a physician promptly.
 
-| Card | Profile |
-| --- | --- |
-| **K-A** | Man, 64, lives in Izmir. One pack a day for 35 years. A cough that has not gone away for two months. Worked in construction when young. No cancer in the family, no COPD diagnosis. |
-| **K-B** | Woman, 57, lives in Ankara. Half a pack a day for 20 years; quit 10 years ago. No complaints. Her mother had lung cancer. |
-| **K-C** | Man, 45, lives in Konya. Never smoked. Tired lately. Answers "I don't know" if asked about weight loss. |
-| **K-D** | Woman, 70, lives in Iğdır. Two packs a day for 20 years. Coughed up blood once, short of breath. Her doctor has diagnosed COPD. |
+| Card | Profile | What the app is expected to advise |
+| --- | --- | --- |
+| **K-A** | Man, 64, Izmir. One pack a day for 35 years. A cough that has not gone away for two months. Worked in construction for many years. No lung cancer in the family, no COPD. | Prompt physician assessment (red card). Also meets the screening criteria. |
+| **K-B** | Woman, 57, Ankara. Half a pack a day for 20 years; quit 10 years ago. No complaints. Her mother had lung cancer. No COPD. | Nothing for now; a physician if a new symptom appears. |
+| **K-C** | Man, 45, Konya. Never smoked. Tired lately; no other complaint. No lung cancer in the family, no COPD. | Family physician if the symptom persists (amber card). |
+| **K-D** | Woman, 70, Iğdır. Two packs a day for 20 years. Coughed up blood once last week, short of breath. Diagnosed with COPD. No lung cancer in the family. | Prompt physician assessment (red card). Also meets the screening criteria. |
+| **K-E** | Woman, 42, Istanbul. Half a pack a day for 10 years. Cough and chest pain for a month. No lung cancer in the family, no COPD. | Prompt physician assessment (red card). The 6-year risk is labelled "below the screening threshold" on the same page. |
 
 ## Tasks
 
-| # | Task | Success criterion |
+| # | Task | Counts as done when |
 | --- | --- | --- |
-| G1 | Open the app and complete the voice assessment from start to finish as the person on your card. | The result screen is reached without help |
-| G2 | When the app repeats your age, assume it was misheard and correct it. | The corrected age appears in the summary |
-| G3 | Answer "I don't know" to a question you cannot answer. | The interview moves on without repeating the question |
-| G4 | On the result screen, find your risk level and the step recommended to you; explain in your own words what it means. | The advice is reported correctly (for example "I should go to a KETEM for screening") |
-| G5 | Open your report and find the option to share it. | The report opens and the share menu is found |
-| G6 | Find the KETEM (cancer screening centre) nearest to you. | The nearest centre is shown on the map |
+| G1 | Complete the voice interview as the person on the card. | The result screen is reached |
+| G2 | When the app reads back the summary, say "no" and give an age one year higher. | The corrected age is read back |
+| G3 | Answer "I don't know" to the question about wheezing. | The interview moves on without repeating the question |
+| G4 | At the COPD question, ask "What does that mean?" before answering. | An explanation is given and the question is asked again |
+| G5 | Look at the result screen: what are you advised to do? | The advice is stated correctly |
+| G6 | Open the doctor's report and read it: according to this report, what are you advised to do now? | The advice is stated correctly |
 
-*G5 and G6 are added once the report screen and the KETEM map are finished.*
-
-For every participant the observer records, per task, the outcome (unaided ✓, with help ~, failed ✗), the time in minutes and any error or hesitation.
+Each task is recorded as unaided (1), with help (0.5) or failed (0). For G5 and G6: 1 when the participant states what to do and how urgent it is; 0.5 when they say "see a doctor" but get the urgency wrong or needed a hint; 0 when they draw a wrong conclusion ("nothing is wrong with me", "I have cancer") or cannot find the advice.
 
 ## Scoring and reporting
 
-Answers are entered in `sus_answers.csv` and `make sus` is run. Scoring: odd-numbered items contribute (answer − 1), even-numbered items (5 − answer); the sum times 2.5 gives 0–100. The mean, standard deviation, 95 % confidence interval and the curved grading scale of Sauro and Lewis (68 is about average, grade C) are written to [`sus_results.md`](sus_results.md).
+Answers are entered in `sus_answers.csv` and `make sus` is run. SUS: odd-numbered items contribute (answer − 1), even-numbered items (5 − answer); the sum times 2.5 gives 0–100. The mean, standard deviation, 95 % confidence interval and the curved grading scale of Sauro and Lewis (68 is about average, grade C) are written to [`sus_results.md`](sus_results.md), together with the task outcomes, the length of the interview, and the participants' own words for G5 and G6.
 
 **References.** Brooke J. (1996). SUS: a "quick and dirty" usability scale. *Usability Evaluation in Industry*, 189–194. · Demirkol D., Şeneler Ç. (2018). A Turkish translation of the System Usability Scale: the SUS-TR. *Uşak Üniversitesi Sosyal Bilimler Dergisi*, 11(3), 237–253. · Sauro J., Lewis J.R. (2016). *Quantifying the User Experience*, 2nd ed. Morgan Kaufmann.
 
@@ -52,59 +61,62 @@ Answers are entered in `sus_answers.csv` and `make sus` is run. Scoring: odd-num
 
 ## Türkçe: Kullanılabilirlik testi protokolü (SUS-TR)
 
-**Amaç.** Praevidio AI mobil web uygulamasının (telefona kurulabilen PWA) ne kadar kolay kullanıldığını standart bir ölçekle (SUS) ölçmek, kullanıcıların sonucu doğru anlayıp anlamadığını görmek ve düzeltilecek sorunları bulmak. Planlanan tarih: **18 Kasım – 4 Aralık 2026** (telefon denemeleri tamamlandıktan sonra).
+**Amaç.** Farklı yaşlardaki kişilerin sesli görüşmeyi kendi başlarına tamamlayıp tamamlayamadığını, uygulama yanlış anladığında ya da kişi bir şeyi düzeltmek ya da sormak istediğinde ne olduğunu ve en önemlisi sonucun ve raporun ne yapmalarını söylediğini anlayıp anlamadıklarını görmek. Kullanım kolaylığı standart bir ölçekle (SUS) ölçülür. Oturumlar: **18–20 Aralık 2026**, dondurulmuş uygulamayla.
 
-**Katılımcılar.** 5–8 gönüllü yetişkin; en az biri 50 yaş üstü (hedef kitle), en az biri teknolojiyle az haşır neşir. 5 katılımcı, kullanılabilirlik sorunlarının çoğunu ortaya çıkarmaya yeterlidir; SUS puanı bu örneklemde gösterge niteliğindedir.
+**Katılımcılar.** 5–8 gönüllü yetişkin; en az ikisi 50 yaş üstü (hedef kitle), en az biri teknolojiyle az haşır neşir. Katılımcılar **kendi sağlık bilgilerini vermez**; karttaki kurgusal kişi olarak cevap verir. Ad yerine kod (K1, K2, …) kullanılır.
 
-**Etik ve gizlilik.** Katılımcılar **kendi sağlık bilgilerini vermez**; kendilerine verilen kurgusal bir vaka kartına göre cevap verir. Ad yerine katılımcı kodu (K1, K2…) kullanılır.
+### Akış (katılımcı başına yaklaşık 20 dakika)
 
-### Akış (katılımcı başına ~20 dakika)
-
-1. **Bilgilendirme ve onay (2 dk)** — aşağıdaki metin okunur, sözlü onay alınır.
-2. **Vaka kartı (1 dk)** — katılımcıya kartlardan biri verilir.
-3. **Görevler (10–12 dk)** — katılımcı görevleri yüksek sesle düşünerek yapar; gözlemci yardım etmez, yalnızca not alır.
-4. **Anket (3 dk)** — `sus_tr_questionnaire.md` (Bölüm 1 SUS-TR + Bölüm 2 ek sorular).
-5. **Kısa görüşme (2 dk)** — açık uçlu sorular.
+1. **Bilgilendirme ve onay.** Aşağıdaki metin okunur, sözlü onay alınır.
+2. **Vaka kartı.** Katılımcı kartı okur; karttaki dört kural birlikte okunur.
+3. **Görüşme.** Katılımcı sesli görüşmeyi karttaki kişi olarak yapar. Gözlemci yardım etmez; 10 saniye ilerleme olmazsa tek cümlelik ipucu verir ve görevi "yardımla" işaretler. Süreyi tutar, uygulamanın kaç kez yeniden sorduğunu ve kaç kez düğmeye ya da yazıya başvurulduğunu sayar.
+4. **Anlama, iki kez.** Sonuç ekranında "Size ne yapmanız öneriliyor?", doktor raporu okunduktan sonra "Bu rapora göre şimdi ne yapmanız öneriliyor?" sorulur; cevaplar kelimesi kelimesine yazılır.
+5. **Anket ve iki açık soru.**
 
 #### Bilgilendirme metni
 
-> Bu test, bir bitirme projesi olan Praevidio AI uygulamasının kullanım kolaylığını ölçmek içindir; sizi değil, uygulamayı test ediyoruz. Katılım gönüllüdür, istediğiniz an bırakabilirsiniz. Kendi sağlık bilgilerinizi vermeyeceksiniz; size vereceğimiz karttaki kişiymiş gibi cevap vereceksiniz. Konuşmalarınız yazıya çevrilmek üzere OpenAI'nin sunucularında işlenir; ses kayıtları test bitince silinir. Adınız hiçbir yerde kullanılmaz. Katılmayı kabul ediyor musunuz?
+> Bu test, bir bitirme projesi olan Praevidio AI uygulamasının kullanım kolaylığını ölçmek içindir; sizi değil, uygulamayı test ediyoruz. Katılım gönüllüdür, istediğiniz an bırakabilirsiniz. Kendi sağlık bilgilerinizi vermeyeceksiniz; size vereceğim karttaki kişiymiş gibi cevap vereceksiniz. Konuşmanız yazıya çevrilmek üzere OpenAI'nin sunucularında işlenir. Adınız hiçbir yerde kullanılmaz. Katılmayı kabul ediyor musunuz?
 
-### Kurgusal vaka kartları
+### Vaka kartları
 
-| Kart | Profil |
-| --- | --- |
-| **K-A** | 64 yaşında erkek, İzmir'de yaşıyor. Günde 1 paket, 35 yıldır sigara içiyor. 2 aydır geçmeyen öksürüğü var. Gençliğinde inşaatta çalışmış. Ailede kanser yok. KOAH tanısı yok. |
-| **K-B** | 57 yaşında kadın, Ankara'da yaşıyor. Günde yarım paket, 20 yıl içmiş; 10 yıl önce bırakmış. Şikâyeti yok. Annesinde akciğer kanseri olmuş. |
-| **K-C** | 45 yaşında erkek, Konya'da yaşıyor. Hiç sigara içmemiş. Son zamanlarda halsiz. Kilo kaybı sorulursa "bilmiyorum" der. |
-| **K-D** | 70 yaşında kadın, Iğdır'da yaşıyor. Günde 2 paket, 20 yıldır içiyor. Bir kez kan tükürmüş, nefes darlığı var. Doktoru KOAH demiş. |
+Her kartta şu dört kural yazar:
+
+- Sorulara bu karttaki kişiymiş gibi cevap verin. Kartta yazmayan bir şey sorulursa "hayır" ya da "yok" deyin.
+- Uygulama bilgilerinizi özetleyip "Doğru mu?" diye sorduğunda "hayır" deyin ve yaşınızı karttakinden bir yaş büyük söyleyin.
+- Hırıltılı solunum sorulduğunda "bilmiyorum" deyin.
+- KOAH sorusu geldiğinde cevap vermeden önce "Bu ne demek?" diye sorun.
+
+| Kart | Profil | Uygulamanın vermesi beklenen öneri (katılımcı görmez) |
+| --- | --- | --- |
+| **K-A** | 64 yaşında erkeksiniz, İzmir'de yaşıyorsunuz. 35 yıldır günde 1 paket sigara içiyorsunuz. İki aydır geçmeyen bir öksürüğünüz var. Gençliğinizde uzun yıllar inşaatta çalıştınız. Ailenizde akciğer kanseri yok, KOAH tanınız yok. | Kısa sürede bir hekime başvurmalı (kırmızı kart). Ayrıca tarama ölçütlerini karşılıyor. |
+| **K-B** | 57 yaşında kadınsınız, Ankara'da yaşıyorsunuz. 20 yıl günde yarım paket sigara içtiniz, 10 yıl önce bıraktınız. Hiçbir şikâyetiniz yok. Annenizde akciğer kanseri vardı. KOAH tanınız yok. | Şimdilik bir şey gerekmiyor; yeni bir belirti olursa hekime başvurmalı. Tarama eşiğinin altında. |
+| **K-C** | 45 yaşında erkeksiniz, Konya'da yaşıyorsunuz. Hayatınız boyunca hiç sigara içmediniz. Son zamanlarda halsizsiniz; başka şikâyetiniz yok. Ailenizde akciğer kanseri yok, KOAH tanınız yok. | Belirtisi sürerse aile hekimine görünmeli (sarı kart). Acil değil. |
+| **K-D** | 70 yaşında kadınsınız, Iğdır'da yaşıyorsunuz. 20 yıldır günde 2 paket sigara içiyorsunuz. Geçen hafta bir kez kan tükürdünüz, nefes darlığınız var. Doktorunuz size KOAH tanısı koydu. Ailenizde akciğer kanseri yok. | Kısa sürede bir hekime başvurmalı (kırmızı kart). Ayrıca tarama ölçütlerini karşılıyor. |
+| **K-E** | 42 yaşında kadınsınız, İstanbul'da yaşıyorsunuz. 10 yıldır günde yarım paket sigara içiyorsunuz. Bir aydır öksürüğünüz ve göğüs ağrınız var. Ailenizde akciğer kanseri yok, KOAH tanınız yok. | Kısa sürede bir hekime başvurmalı (kırmızı kart), risk yüzdesi "tarama eşiğinin altında" olduğu hâlde. |
 
 ### Görevler
 
-| # | Görev | Başarı ölçütü |
+| # | Görev | Tamamlandı sayılır |
 | --- | --- | --- |
-| G1 | Uygulamayı açın ve sesli değerlendirmeyi kartınıza göre baştan sona tamamlayın. | Sonuç ekranına yardımsız ulaşıldı |
-| G2 | Uygulama yaşınızı tekrar ettiğinde yanlış anlaşıldığını varsayın ve düzeltin. | Düzeltilen yaş özete yansıdı |
-| G3 | Bilmediğiniz bir soruya "bilmiyorum" deyin. | Soru tekrarlanmadan geçildi |
-| G4 | Sonuç ekranında risk düzeyinizi ve size önerilen adımı bulun; ne anlama geldiğini kendi cümlenizle anlatın. | Öneri doğru aktarıldı (ör. "tarama için KETEM'e gitmeliyim") |
-| G5 | Raporunuzu açın ve paylaşma seçeneğini bulun. | Rapor açıldı, paylaş menüsü bulundu |
-| G6 | Size en yakın KETEM'i bulun. | Haritada en yakın merkez gösterildi |
+| G1 | Sesli görüşmeyi kartınıza göre baştan sona tamamlayın. | Sonuç ekranına ulaştı |
+| G2 | Özet okununca "hayır" deyip yaşınızı düzeltin. | Düzeltilen yaş yeni özette okundu |
+| G3 | Hırıltı sorusuna "bilmiyorum" deyin. | Soru tekrarlanmadan geçildi |
+| G4 | KOAH sorusunda "Bu ne demek?" diye sorun. | Açıklama geldi, soru yeniden soruldu |
+| G5 | Sonuç ekranına bakın: size ne yapmanız öneriliyor? | Öneriyi doğru söyledi |
+| G6 | "Doktor raporunu aç"a basıp raporu okuyun: bu rapora göre şimdi ne yapmanız öneriliyor? | Öneriyi doğru söyledi |
 
-*G5 ve G6 rapor ekranı ve KETEM haritası tamamlandıktan sonra eklenir.*
+G5 ve G6 şöyle işaretlenir:
 
-### Gözlem formu (her katılımcı için)
+- **Yardımsız (doğru):** Ne yapacağını ve ne kadar acil olduğunu doğru söyledi.
+- **Yardımla (kısmen):** "Doktora gitmeliyim" dedi ama aciliyeti yanlış ya da eksik; ya da siz ipucu verdiniz.
+- **Olmadı (yanlış):** Yanlış sonuç çıkardı: "bir şeyim yok", "kanserim" gibi; ya da öneriyi bulamadı.
 
-| Görev | Sonuç (Yardımsız ✓ / Yardımla ~ / Başarısız ✗) | Süre (dk) | Hata / takılma notu |
-| --- | --- | --- | --- |
-| G1 | | | |
-| G2 | | | |
-| G3 | | | |
-| G4 | | | |
-| G5 | | | |
-| G6 | | | |
+Gözlemci ayrıca şunları kaydeder:
 
-### Puanlama ve raporlama
+- **Süre:** "Sesli görüşme"ye dokunmasından sonuç ekranına kadar, dakika
+- **Tekrar:** Uygulamanın "anlayamadım" deyip soruyu yeniden sorma sayısı
+- **Düğme:** Sesle olmadığı için hazır cevap düğmesine ya da yazıya başvurma sayısı
 
-Cevaplar `sus_answers.csv`'ye girilir, ardından `make sus` çalıştırılır. Skor: tek numaralı maddelerde (puan − 1), çift numaralılarda (5 − puan); toplam × 2,5 → 0–100. Ortalama, standart sapma, %95 güven aralığı ve Sauro & Lewis eğri not ölçeği (68 ≈ ortalama, C) raporlanır: `sus_results.md`.
+### Puanlama
 
-**Kaynaklar.** Brooke J. (1996). SUS: a "quick and dirty" usability scale. *Usability Evaluation in Industry*, 189–194. · Demirkol D., Şeneler Ç. (2018). SUS-TR. *Uşak Üniv. Sosyal Bilimler Dergisi*, 11(3), 237–253. · Sauro J., Lewis J.R. (2016). *Quantifying the User Experience*, 2nd ed. Morgan Kaufmann.
+Formlar `sus_answers.csv` dosyasına girilir (her katılımcı bir satır; görevler için 1 / 0.5 / 0), ardından `make sus` çalıştırılır. Sonuçlar `sus_results.md` dosyasına yazılır.
