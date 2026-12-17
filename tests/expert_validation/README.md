@@ -132,6 +132,12 @@ imported or analysed, and each rater's role follows from their training status, 
 day a line of help text was added under the form's question on years in the specialty, asking residents to say
 so; the cases and their questions were not touched.
 
+**Basis of each role.** E1 is a chest physician of long standing and E2 a resident; both were asked. E3 filled
+in the form after it had begun to ask residents to say so, and answered "Göğüs hastalıkları, 1. yıl" without
+calling themselves a resident; E3 is therefore taken to be a chest physician in the first year after qualifying.
+This rests on the form alone and was not confirmed with the person. If E3 were a resident, the primary result
+would be that of E1 alone.
+
 **15 December 2026.** The introduction of the form was reworded, because a reader took its first sentence to mean
 that they were expected to take part in a voice interview. It now says what the app does, that the reader is only
 asked to read the twenty cases and mark three answers for each, and that they may be named in the acknowledgements.
