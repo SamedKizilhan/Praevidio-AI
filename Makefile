@@ -12,7 +12,7 @@ PORT    ?= 8000
 MODEL   ?= v3
 
 .DEFAULT_GOAL := help
-.PHONY: help chat voice api api-test pipeline demo scenarios compare model-v3 model-test v31-diff replay conversation-test sensitivity nhanes nhanes-download tts-test expert expert-import expert-analyze sus eval calibrate explain model rag install clean
+.PHONY: help chat voice api api-test pipeline demo scenarios compare model-v3 model-test v31-diff replay conversation-test sensitivity nhanes nhanes-download tts-test expert expert-import expert-analyze expert-posthoc sus eval calibrate explain model rag install clean
 
 help:  ## List the commands
 	@echo "Praevidio AI — commands:"
@@ -31,6 +31,7 @@ help:  ## List the commands
 	@echo "  make expert           Expert form (PDF, Google Form script) and model answer key"
 	@echo "  make expert-import    Read the answers downloaded from the Google Form: F=<file> [ARGS=--append|--replace]"
 	@echo "  make expert-analyze   Expert answers against the models -> expert_comparison.md"
+	@echo "  make expert-posthoc   Post hoc analysis of the disagreements -> expert_posthoc.md"
 	@echo "  make sus              Score the SUS-TR questionnaire -> tests/usability/sus_results.md"
 	@echo "  make eval             Discrimination, calibration and decision-curve metrics on NLST"
 	@echo "  make model-v3         Build and check the v3 network, run demo cases"
@@ -100,6 +101,9 @@ expert-import:  ## Read the answers downloaded from the Google Form: make expert
 
 expert-analyze:  ## Compare the experts' answers (expert_answers.csv) with v2 and v3
 	$(PY) tests/expert_validation/analyze_expert_validation.py
+
+expert-posthoc:  ## Post hoc: why the model disagreed, and the same cases under other rules (does not change the result)
+	$(PY) tests/expert_validation/posthoc_analysis.py
 
 sus:  ## Score the SUS-TR usability questionnaire (tests/usability/sus_answers.csv)
 	$(PY) tests/usability/score_sus.py
