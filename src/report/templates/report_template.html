@@ -9,216 +9,113 @@
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            font-size: 11pt;
-            color: #1a1a2e;
-            line-height: 1.5;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+            font-size: 10.5pt;
+            color: #14252a;
+            line-height: 1.45;
             background: #fff;
         }
 
         @page {
             size: A4;
-            margin: 20mm 18mm;
+            margin: 18mm 17mm 18mm;
             @bottom-center {
                 content: "Praevidio AI — Sayfa " counter(page) " / " counter(pages);
                 font-size: 8pt;
-                color: #999;
+                color: #8a9a9d;
             }
         }
+        .en { color: #55666b; font-style: italic; }
 
         /* ── Header ── */
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 3px solid #1a1a2e;
-            padding-bottom: 12px;
-            margin-bottom: 20px;
-        }
-        .header-left h1 {
-            font-size: 18pt;
-            font-weight: 700;
-            color: #1a1a2e;
-        }
-        .header-left p {
-            font-size: 9pt;
-            color: #666;
-            margin-top: 2px;
-        }
-        .header-right {
-            text-align: right;
-            font-size: 9pt;
-            color: #666;
-        }
+        .header { display: flex; justify-content: space-between; align-items: flex-end;
+                  border-bottom: 2.5px solid #0a5252; padding-bottom: 9px; margin-bottom: 14px; }
+        .header-left h1 { font-size: 17pt; font-weight: 700; color: #0a5252; }
+        .header-left p { font-size: 9pt; color: #55666b; margin-top: 1px; }
+        .header-right { text-align: right; font-size: 8.5pt; color: #55666b; }
 
-        /* ── Risk Score Banner ── */
-        .risk-banner {
-            border-radius: 8px;
-            padding: 20px 24px;
-            margin-bottom: 20px;
-            color: #fff;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .risk-banner.low { background: linear-gradient(135deg, #27ae60, #2ecc71); }
-        .risk-banner.below { background: linear-gradient(135deg, #546e7a, #78909c); }
-        .context-line { margin: -8px 0 14px; font-size: 10.5pt; color: #333; border-left: 3px solid #f39c12; padding-left: 8px; }
-        .risk-banner.moderate { background: linear-gradient(135deg, #e67e22, #f39c12); }
-        .risk-banner.high { background: linear-gradient(135deg, #c0392b, #e74c3c); }
+        /* ── What the report advises: two cards, one per question ── */
+        .lead-title { font-size: 13pt; font-weight: 700; color: #14252a; margin-bottom: 8px; }
+        .lead-title span { font-weight: 400; color: #55666b; font-size: 10.5pt; }
+        .verdict { border-radius: 7px; padding: 11px 14px 11px 16px; margin-bottom: 10px; border-left: 6px solid;
+                   page-break-inside: avoid; break-inside: avoid; }
+        .verdict.urgent  { background: #fdecea; border-color: #b3261e; }
+        .verdict.advise  { background: #fdf1e1; border-color: #b45f06; }
+        .verdict.none    { background: #f2f6f6; border-color: #8a9a9d; }
+        .verdict.yes     { background: #e2f0ef; border-color: #0e6b6b; }
+        .verdict.no      { background: #f2f6f6; border-color: #8a9a9d; }
+        .verdict.unknown { background: #fdf1e1; border-color: #b45f06; }
+        .v-topic { font-size: 8.5pt; font-weight: 600; letter-spacing: .02em; color: #55666b; }
+        .v-title { font-size: 14.5pt; font-weight: 700; line-height: 1.25; margin-top: 2px; }
+        .verdict.urgent .v-title { color: #b3261e; }
+        .verdict.advise .v-title, .verdict.unknown .v-title { color: #8a4a05; }
+        .verdict.yes .v-title { color: #0a5252; }
+        .v-title-en { font-size: 10pt; color: #55666b; font-style: italic; margin-bottom: 6px; }
+        .v-why { font-size: 8.5pt; font-weight: 600; color: #55666b; margin-top: 4px; }
+        .verdict ul { margin: 1px 0 5px 16px; }
+        .verdict li { font-size: 10.5pt; font-weight: 600; margin-bottom: 1px; }
+        .verdict li .en { font-weight: 400; font-size: 9.5pt; }
+        .v-text { font-size: 10.5pt; }
+        .v-text.en { font-size: 9.5pt; margin-top: 1px; }
+        .v-def { font-size: 8.8pt; color: #55666b; border-top: 1px solid rgba(20, 37, 42, .14); margin-top: 7px; padding-top: 5px; }
+        table.basis { width: 100%; border-collapse: collapse; margin: 3px 0 2px; font-size: 10pt; }
+        table.basis td { padding: 3px 0; border: none; background: none !important; vertical-align: top; }
+        table.basis td.mark { width: 16px; padding-top: 6px; }
+        .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1.6px solid #55666b; }
+        .dot.met { background: #0e6b6b; border-color: #0e6b6b; }
+        .basis .state { font-weight: 700; }
 
-        .full-line { margin: -10px 0 18px; font-size: 10.5pt; color: #444; }
-        /* üç skor: aynı punto, renkle ayrılır */
-        table.score-cells { width: 100%; border-collapse: separate; border-spacing: 8px 0; margin: 0 -8px 18px; table-layout: fixed; }
-        table.score-cells td { vertical-align: top; background: #f7f9fa; padding: 8px 10px; border-bottom: none; }
-        .sc-label { font-size: 8.5pt; color: #555; line-height: 1.3; min-height: 5.4em; }
-        .sc-value { font-size: 11pt; font-weight: 700; margin: 2px 0; }
-        .sc-note { font-size: 8.5pt; color: #555; line-height: 1.3; }
-        .risk-score-value {
-            font-size: 36pt;
-            font-weight: 700;
-        }
-        .risk-score-label {
-            font-size: 12pt;
-            font-weight: 500;
-            opacity: 0.9;
-        }
-        .risk-level-text {
-            font-size: 16pt;
-            font-weight: 600;
-        }
-        .risk-level-sub {
-            font-size: 10pt;
-            opacity: 0.8;
-        }
+        /* ── The model's two estimates ── */
+        table.estimates { width: 100%; border-collapse: separate; border-spacing: 10px 0; margin: 0 -10px 6px; table-layout: fixed; }
+        table.estimates td { vertical-align: top; background: #f2f6f6 !important; padding: 10px 12px; border: none; border-radius: 6px; }
+        .e-label { font-size: 9pt; color: #14252a; font-weight: 600; line-height: 1.3; }
+        .e-label .en { font-weight: 400; }
+        .e-value { font-size: 21pt; font-weight: 700; margin: 3px 0 5px; }
+        .scale { position: relative; height: 7px; background: #dbe4e5; border-radius: 4px; margin: 0 0 22px; }
+        .scale .fill { position: absolute; left: 0; top: 0; height: 7px; border-radius: 4px; }
+        .scale .tick { position: absolute; top: -4px; width: 2px; height: 15px; background: #14252a; }
+        .scale .tick-label { position: absolute; top: 11px; font-size: 7.5pt; color: #55666b; white-space: nowrap; }
+        .e-note { font-size: 9pt; color: #14252a; line-height: 1.35; }
+        .fine { font-size: 8.8pt; color: #55666b; margin: 6px 0 10px; }
+        .context-line { margin: 0 0 8px; font-size: 9.8pt; color: #14252a; border-left: 3px solid #dbe4e5; padding-left: 9px; }
+        table.projection { width: 100%; font-size: 10pt; margin: 0 0 6px; }
+        table.projection td { padding: 4px 9px; border-bottom: 1px solid #e6ecec; background: none !important; }
+        table.projection td.num { text-align: right; font-weight: 700; width: 22%; }
 
-        /* ── Section ── */
-        .section {
-            margin-bottom: 18px;
-        }
-        .section-title {
-            font-size: 12pt;
-            font-weight: 600;
-            color: #1a1a2e;
-            border-bottom: 1px solid #e0e0e0;
-            padding-bottom: 4px;
-            margin-bottom: 10px;
-        }
+        /* ── Old single banner (spring model only) ── */
+        .risk-banner { border-radius: 8px; padding: 18px 22px; margin-bottom: 18px; color: #fff; display: flex;
+                       justify-content: space-between; align-items: center; }
+        .risk-banner.low { background: #2e7d4f; } .risk-banner.below { background: #5a6b70; }
+        .risk-banner.moderate { background: #b45f06; } .risk-banner.high { background: #b3261e; }
+        .risk-score-value { font-size: 34pt; font-weight: 700; } .risk-score-label { font-size: 11.5pt; font-weight: 500; }
+        .risk-level-text { font-size: 15pt; font-weight: 600; } .risk-level-sub { font-size: 10pt; opacity: .85; }
 
-        /* ── Tables ── */
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 12px;
-            font-size: 10pt;
-        }
-        th {
-            background: #f4f6f8;
-            color: #1a1a2e;
-            font-weight: 600;
-            text-align: left;
-            padding: 8px 10px;
-            border-bottom: 2px solid #dee2e6;
-        }
+        /* ── Sections and tables ── */
+        .section { margin-bottom: 15px; }
+        .section-title { font-size: 11.5pt; font-weight: 700; color: #0a5252; border-bottom: 1px solid #cfdadb;
+                         padding-bottom: 3px; margin-bottom: 8px; }
+        .section-title span { font-weight: 400; color: #55666b; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 9.8pt; }
+        th { background: #eef3f3; color: #14252a; font-weight: 600; text-align: left; padding: 6px 9px; border-bottom: 1.5px solid #cfdadb; }
         tr { page-break-inside: avoid; break-inside: avoid; }
-        td {
-            padding: 7px 10px;
-            border-bottom: 1px solid #eee;
-        }
-        tr:nth-child(even) td {
-            background: #fafbfc;
-        }
-
-        /* ── Status badges ── */
-        .badge {
-            display: inline-block;
-            padding: 2px 10px;
-            border-radius: 12px;
-            font-size: 9pt;
-            font-weight: 500;
-        }
-        .badge-present {
-            background: #ffe0e0;
-            color: #c0392b;
-        }
-        .badge-absent {
-            background: #e0f5e0;
-            color: #27ae60;
-        }
-        .badge-present, .badge-absent, .badge-unknown {
-            white-space: nowrap;
-        }
-        .badge-unknown {
-            background: #eceff1;
-            color: #546e7a;
-        }
-        .badge-risk {
-            background: #fff3e0;
-            color: #e67e22;
-        }
-
-        /* ── Recommendation box ── */
-        .recommendation {
-            border-radius: 6px;
-            padding: 14px 16px;
-            margin-bottom: 14px;
-            border-left: 4px solid;
-        }
-        .recommendation.low {
-            background: #e8f8f5;
-            border-color: #27ae60;
-        }
-        .recommendation.moderate {
-            background: #fef9e7;
-            border-color: #f39c12;
-        }
-        .recommendation.high {
-            background: #fdedec;
-            border-color: #e74c3c;
-        }
-        .recommendation h4 {
-            font-size: 10pt;
-            font-weight: 600;
-            margin-bottom: 4px;
-        }
-        .recommendation p {
-            font-size: 10pt;
-            line-height: 1.5;
-        }
-
-        /* ── Data sources ── */
-        .data-sources {
-            font-size: 9pt;
-            color: #888;
-            border-top: 1px solid #eee;
-            padding-top: 10px;
-            margin-top: 16px;
-        }
-        .data-sources strong {
-            color: #666;
-        }
-
-        /* ── Disclaimer ── */
-        .disclaimer {
-            background: #f8f9fa;
-            border: 1px solid #dee2e6;
-            border-radius: 4px;
-            padding: 10px 14px;
-            font-size: 8.5pt;
-            color: #666;
-            margin-top: 16px;
-        }
-        .disclaimer strong {
-            color: #c0392b;
-        }
+        td { padding: 5.5px 9px; border-bottom: 1px solid #e6ecec; }
+        tr:nth-child(even) td { background: #f8fafa; }
+        .badge { display: inline-block; padding: 1.5px 9px; border-radius: 11px; font-size: 9pt; font-weight: 500; white-space: nowrap; }
+        .badge-present { background: #fdecea; color: #b3261e; font-weight: 700; }
+        .badge-absent { background: #eef3f3; color: #55666b; }
+        .badge-unknown { background: #fdf1e1; color: #8a4a05; }
+        .badge-risk { background: #e2f0ef; color: #0a5252; white-space: normal; }
+        .data-sources { font-size: 8.5pt; color: #55666b; border-top: 1px solid #e6ecec; padding-top: 8px; margin-top: 12px; }
+        .disclaimer { background: #f2f6f6; border: 1px solid #dbe4e5; border-radius: 4px; padding: 9px 12px; font-size: 8.3pt;
+                      color: #55666b; margin-top: 12px; page-break-inside: avoid; break-inside: avoid; }
+        .disclaimer strong { color: #14252a; }
     </style>
 </head>
 <body>
 
-    <!-- Header -->
     <div class="header">
         <div class="header-left">
-            <h1>🩺 Praevidio AI</h1>
+            <h1>Praevidio AI</h1>
             <p>Akciğer Kanseri Risk Değerlendirme Raporu / Lung Cancer Risk Assessment Report</p>
         </div>
         <div class="header-right">
@@ -227,7 +124,76 @@
         </div>
     </div>
 
-    <!-- Risk Score Banner -->
+    {% if advice %}
+    <!-- What the report advises: one card per question, before any number -->
+    <h2 class="lead-title">Bu rapora göre öneri <span>/ What this report advises</span></h2>
+
+    {% for c in advice.cards %}
+    <div class="verdict {{ c.kind }}">
+        <div class="v-topic">{{ loop.index }} · {{ c.topic }}</div>
+        <div class="v-title">{{ c.title_tr }}</div>
+        <div class="v-title-en">{{ c.title_en }}</div>
+        {% if c.rows is defined %}
+        <table class="basis">
+            {% for row in c.rows %}
+            <tr>
+                <td class="mark"><span class="dot{{ ' met' if row.met }}"></span></td>
+                <td>{{ row.tr }} <span class="state">{{ row.state_tr }}</span>{% if row.why_tr %} — {{ row.why_tr }}{% endif %}<br>
+                    <span class="en">{{ row.en }} {{ row.state_en }}{% if row.why_en %} — {{ row.why_en }}{% endif %}</span></td>
+            </tr>
+            {% endfor %}
+        </table>
+        {% if c.note_tr %}<p class="v-text"><strong>{{ c.note_tr }}</strong> <span class="en">{{ c.note_en }}</span></p>{% endif %}
+        <p class="v-def">Tarama, belirtisi olmayan kişide yılda bir çekilen düşük doz bilgisayarlı tomografidir (BT). Belirtisi olan
+            kişinin göğüs röntgeniyle değerlendirilmesinden ayrı bir yoldur.
+            <span class="en">Screening means a yearly low-dose CT scan for a person without symptoms. It is a different path from
+            the chest X-ray assessment of a person with symptoms.</span></p>
+        {% else %}
+        {% if c.reasons %}
+        <div class="v-why">Neden / Why</div>
+        <ul>{% for r in c.reasons %}<li>{{ r.tr }}{% if r.en %}<br><span class="en">{{ r.en }}</span>{% endif %}</li>{% endfor %}</ul>
+        {% endif %}
+        <p class="v-text">{{ c.text_tr }}</p>
+        <p class="v-text en">{{ c.text_en }}</p>
+        {% endif %}
+    </div>
+    {% endfor %}
+
+    <!-- The two estimates behind the advice -->
+    <div class="section" style="margin-top: 14px;">
+        <h3 class="section-title">Modelin iki tahmini <span>/ The model's two estimates</span></h3>
+        <table class="estimates"><tr>
+            {% for e in estimates %}
+            <td>
+                <div class="e-label">{{ e.label_tr }}<br><span class="en">{{ e.label_en }}</span></div>
+                <div class="e-value" style="color: {{ e.color }};">{{ e.value }}</div>
+                {% if e.tick is not none %}
+                <div class="scale">
+                    <div class="fill" style="width: {{ e.fill }}%; background: {{ e.color }};"></div>
+                    <div class="tick" style="left: {{ e.tick }}%;"></div>
+                    <div class="tick-label" style="left: {{ e.tick + 1.5 }}%;">eşik / threshold {{ e.threshold }}</div>
+                </div>
+                {% endif %}
+                <div class="e-note">{{ e.note_tr }}<br><span class="en">{{ e.note_en }}</span></div>
+            </td>
+            {% endfor %}
+        </tr></table>
+        <p class="fine">İki tahmin ayrı soruları yanıtlar: ilki önümüzdeki altı yılı ve taramayı, ikincisi bugünkü belirtileri
+            ilgilendirir. Tek bir skorda birleştirilmezler.
+            <span class="en">The two estimates answer different questions: the first concerns the next six years and screening,
+            the second today's symptoms. They are not combined into one score.</span></p>
+        {% for tr, en in context_lines %}<p class="context-line">{{ tr }}<br><span class="en">{{ en }}</span></p>{% endfor %}
+        {% if projection %}
+        <table class="projection">
+            <tr><th colspan="2">{{ projection.age }} yaşında 6 yıllık risk / 6-year risk at age {{ projection.age }}</th></tr>
+            <tr><td>Sigaraya bu şekilde devam ederse / If smoking continues as now</td><td class="num">{{ projection.cont }}</td></tr>
+            <tr><td>Bugün bırakırsa / If the person quits today</td><td class="num">{{ projection.quit }}</td></tr>
+        </table>
+        {% endif %}
+    </div>
+
+    {% else %}
+    <!-- Spring model: one banded score -->
     <div class="risk-banner {{ banner.level }}">
         <div>
             <div class="risk-score-label">{{ banner.label }}</div>
@@ -238,40 +204,22 @@
             <div class="risk-level-sub">{{ banner.level_en }}</div>
         </div>
     </div>
-    {% for tr, en in context_lines %}<p class="context-line">{{ tr }}<br><em>{{ en }}</em></p>{% endfor %}
-    {% if full_line %}<p class="full-line">{{ full_line }}</p>{% endif %}
-    {% if score_cells %}
-    <table class="score-cells"><tr>
-      {% for c in score_cells %}<td style="border-top: 3px solid {{ c.color }};">
-        <div class="sc-label">{{ c.label }}</div>
-        <div class="sc-value" style="color: {{ c.color }};">{{ c.value }}</div>
-        <div class="sc-note">{{ c.note }}</div>
-      </td>{% endfor %}
-    </tr></table>
-    {% endif %}
-
-    <!-- NICE NG12 alarm (score-independent) -->
-    {% if alarm %}
-    <div class="recommendation high" style="margin-bottom: 20px;">
-        <h4>⚠️ Kısa sürede hekim değerlendirmesi önerilir / Prompt physician assessment advised</h4>
-        <ul>{% for r in alarm.reasons_tr %}<li>{{ r }}</li>{% endfor %}</ul>
-        <p>{{ alarm.message_tr }}<br><em>{{ alarm.message_en }}</em></p>
+    <div class="verdict {{ 'urgent' if rec_level == 'high' else ('advise' if rec_level == 'moderate' else 'none') }}">
+        <p class="v-text">{{ recommendation_tr }}</p>
+        <p class="v-text en">{{ recommendation_en }}</p>
     </div>
-    {% endif %}
-
-    <!-- Screening Eligibility (symptom-independent) -->
     {% if screening and screening.eligible in [true, none] %}
-    <div class="recommendation {{ 'high' if screening.eligible == true else 'moderate' }}"
-         style="margin-bottom: 20px;">
-        <h4>🫁 Tarama Değerlendirmesi / Screening Assessment — {{ screening.label_tr }} / {{ screening.label_en }}</h4>
-        <p>{{ screening.message_tr }}</p>
-        <p style="margin-top:6px; color:#555;"><em>{{ screening.message_en }}</em></p>
+    <div class="verdict yes">
+        <div class="v-topic">Tarama: düşük doz BT / Screening: low-dose CT — {{ screening.label_tr }} / {{ screening.label_en }}</div>
+        <p class="v-text">{{ screening.message_tr }}</p>
+        <p class="v-text en">{{ screening.message_en }}</p>
     </div>
+    {% endif %}
     {% endif %}
 
     <!-- Patient Profile -->
     <div class="section">
-        <h3 class="section-title">👤 Hasta Profili / Patient Profile</h3>
+        <h3 class="section-title">Hasta Profili <span>/ Patient Profile</span></h3>
         <table>
             <tr>
                 <th>Parametre</th>
@@ -289,15 +237,40 @@
             {% endfor %}
         </table>
         {% if smoking_note %}
-        <p style="font-size: 9pt; color: #777; margin-top: 4px;">
-            <em>ℹ️ Sigara değerlendirme notu / Smoking note:</em> {{ smoking_note }}
+        <p style="font-size: 8.8pt; color: #55666b; margin-top: 3px;">
+            <em>Sigara değerlendirme notu / Smoking note:</em> {{ smoking_note }}
+        </p>
+        {% endif %}
+    </div>
+
+    <!-- Symptoms: all seven, three states -->
+    <div class="section">
+        <h3 class="section-title">Belirtiler / Symptoms</h3>
+        <table>
+            <tr>
+                <th style="width: 18%;">ICD-10</th>
+                <th>Belirti / Symptom</th>
+                <th style="width: 34%;">Durum / Status</th>
+            </tr>
+            {% for sym in symptoms %}
+            <tr>
+                <td><strong>{{ sym.code }}</strong></td>
+                <td>{{ sym.name_tr }} / {{ sym.name_en }}</td>
+                <td><span class="badge badge-{{ sym.status }}">{{ sym.status_tr }} / {{ sym.status_en }}</span></td>
+            </tr>
+            {% endfor %}
+        </table>
+        {% if symptoms_unknown %}
+        <p style="font-size: 8.8pt; color: #55666b; margin-top: 3px;">
+            <em>Cevaplanmadı:</em> hasta "bilmiyorum" dedi ya da cevap anlaşılamadı; model bu belirtiyi var ya da yok saymaz.
+            / <em>Not answered:</em> the patient said "I don't know" or the answer was unclear; the model treats the symptom as unobserved.
         </p>
         {% endif %}
     </div>
 
     <!-- Risk factors that are present, with their ICD-10 codes -->
     <div class="section">
-        <h3 class="section-title">🔬 Risk Etkenleri — ICD-10 / Risk Factors (ICD-10)</h3>
+        <h3 class="section-title">Risk Etkenleri — ICD-10 / Risk Factors (ICD-10)</h3>
         {% if risk_factor_codes %}
         <table>
             <tr>
@@ -314,17 +287,17 @@
             {% endfor %}
         </table>
         {% else %}
-        <p style="color: #888; font-style: italic;">Kodlanacak bir risk etkeni bildirilmedi. / No codable risk factor reported.</p>
+        <p style="color: #55666b; font-style: italic;">Kodlanacak bir risk etkeni bildirilmedi. / No codable risk factor reported.</p>
         {% endif %}
     </div>
 
     <!-- Risk Drivers (Explainability) -->
     {% if risk_drivers %}
     <div class="section">
-        <h3 class="section-title">📈 Riski Etkileyen Faktörler / Risk Drivers</h3>
-        <p style="font-size: 9pt; color: #888; margin-bottom: 8px;">
-            Her faktörün riski kaç kat artırdığı (literatür temelli odds-ratio katkısı).
-            / Each factor's multiplicative contribution to risk (literature-based odds ratio).
+        <h3 class="section-title">Riski Etkileyen Faktörler <span>/ Risk Drivers</span></h3>
+        <p style="font-size: 8.8pt; color: #55666b; margin-bottom: 6px;">
+            Her faktörün 6 yıllık riski kaç kat artırdığı (literatür temelli odds-ratio katkısı).
+            / Each factor's multiplicative contribution to the 6-year risk (literature-based odds ratio).
         </p>
         <table>
             <tr>
@@ -341,46 +314,6 @@
     </div>
     {% endif %}
 
-    <!-- Symptoms: all seven, three states -->
-    <div class="section">
-        <h3 class="section-title">📋 Belirtiler / Symptoms</h3>
-        <table>
-            <tr>
-                <th style="width: 18%;">ICD-10</th>
-                <th>Belirti / Symptom</th>
-                <th style="width: 34%;">Durum / Status</th>
-            </tr>
-            {% for sym in symptoms %}
-            <tr>
-                <td><strong>{{ sym.code }}</strong></td>
-                <td>{{ sym.name_tr }} / {{ sym.name_en }}</td>
-                <td><span class="badge badge-{{ sym.status }}">{{ sym.status_tr }} / {{ sym.status_en }}</span></td>
-            </tr>
-            {% endfor %}
-        </table>
-        {% if symptoms_unknown %}
-        <p style="font-size: 9pt; color: #777; margin-top: 4px;">
-            <em>Cevaplanmadı:</em> hasta "bilmiyorum" dedi ya da cevap anlaşılamadı; model bu belirtiyi var ya da yok saymaz.
-            / <em>Not answered:</em> the patient said "I don't know" or the answer was unclear; the model treats the symptom as unobserved.
-        </p>
-        {% endif %}
-    </div>
-
-    <!-- Recommendations -->
-    <div class="section">
-        <h3 class="section-title">💡 Öneriler / Recommendations</h3>
-
-        <div class="recommendation {{ rec_level }}">
-            <h4>🇹🇷 Türkçe</h4>
-            <p>{{ recommendation_tr }}</p>
-        </div>
-
-        <div class="recommendation {{ rec_level }}">
-            <h4>🇬🇧 English</h4>
-            <p>{{ recommendation_en }}</p>
-        </div>
-    </div>
-
     <!-- Data Sources -->
     <div class="data-sources">
         <strong>Veri Kaynakları / Data Sources:</strong><br>
@@ -391,13 +324,12 @@
 
     <!-- Disclaimer -->
     <div class="disclaimer">
-        <strong>⚠️ Yasal Uyarı / Disclaimer:</strong>
-        Bu rapor bir ön tarama aracı olup, kesin tıbbi tanı yerine geçmez.
-        Sonuçlar istatistiksel modellerden elde edilmiş olup, klinik değerlendirme ile birlikte yorumlanmalıdır.
-        Sağlık durumunuz hakkında kesin bilgi için lütfen bir sağlık kuruluşuna başvurunuz.<br>
-        <em>This report is a preliminary screening tool and does not constitute a definitive medical diagnosis.
-        Results are derived from statistical models and should be interpreted alongside clinical evaluation.
-        Please consult a healthcare professional for definitive medical advice.</em>
+        <strong>Yasal Uyarı / Disclaimer:</strong>
+        Bu rapor bir farkındalık ve ön değerlendirme aracının çıktısıdır; tanı koymaz ve hekim muayenesinin yerini tutmaz.
+        Sonuçlar istatistiksel modellerden elde edilmiştir ve klinik değerlendirme ile birlikte yorumlanmalıdır.<br>
+        <em>This report is the output of an awareness and pre-assessment tool; it does not diagnose and does not replace
+        examination by a physician. Results are derived from statistical models and should be interpreted alongside
+        clinical evaluation.</em>
     </div>
 
 </body>

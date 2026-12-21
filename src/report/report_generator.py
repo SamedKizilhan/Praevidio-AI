@@ -186,6 +186,154 @@ RECOMMENDATIONS = {
 }
 
 
+def _num(x: float, tr: bool = True) -> str:
+    """Yüzde değeri: %10 altında iki ondalık; Türkçe metinde virgül."""
+    s = f"{x:.2f}" if x < 10 else f"{x:.1f}"
+    return s.replace(".", ",") if tr else s
+
+
+def _pct(x: float, tr: bool = True) -> str:
+    """Yüzde, işaretiyle; sıfıra yuvarlanan küçük bir olasılık "%0,00" diye yazılmaz."""
+    if x < 0.01:                     # model iki ondalığa yuvarlar: 0,00 "sıfır" değil, "0,01'den az" demektir
+        return "%0,01'den az" if tr else "below 0.01%"
+    return f"%{_num(x)}" if tr else f"{_num(x, False)}%"
+
+
+# Modelin kısa sürede hekim gerekçeleri (hybrid_bayesian_network_v3) → raporda iki dilde, okunur biçimde.
+# Model metni değiştirilmez; tanınmayan bir gerekçe olduğu gibi (yalnız Türkçe) yazılır.
+_URGENT_REASONS = [
+    (r"^≥40 yaş ve (\d+) açıklanamayan semptom \(NICE NG12\)$",
+     r"40 yaş ve üzeri, açıklanamayan \1 belirti (NICE NG12 kuralı)",
+     r"Aged 40 or over with \1 unexplained symptoms (NICE NG12 rule)"),
+    (r"^≥40 yaş, sigara öyküsü ve en az bir açıklanamayan semptom \(NICE NG12\)$",
+     "40 yaş ve üzeri, sigara öyküsü ve en az bir açıklanamayan belirti (NICE NG12 kuralı)",
+     "Aged 40 or over, has smoked, and at least one unexplained symptom (NICE NG12 rule)"),
+    (r"^Hemoptizi \(kan tükürme\).*$",
+     "Kan tükürme: kısa sürede hekim değerlendirmesi gerektiren bir belirti",
+     "Haemoptysis: a symptom that calls for prompt assessment"),
+    (r"^Kan tükürme her yaşta.*$",
+     "Kan tükürme her yaşta kısa sürede hekim değerlendirmesi gerektirir; enfeksiyon gibi kanser dışı nedenleri de olabilir",
+     "Haemoptysis calls for prompt assessment at any age; it can also have causes other than cancer, such as infection"),
+]
+
+
+def urgent_reason_lines(risk_result: dict) -> list:
+    import re
+    sa = risk_result.get("symptom_assessment") or {}
+    out = []
+    for r in risk_result.get("urgent_reasons_tr") or []:
+        if r.startswith("Belirti tablonuz") and sa.get("percent") is not None:
+            thr = f"{sa.get('threshold', 0.03) * 100:g}"
+            out.append({"tr": f"Belirti tahmini %{_num(sa['percent'])}: sevk eşiğinin (%{thr}) üzerinde (model tahmini)",
+                        "en": f"Symptom estimate {_num(sa['percent'], False)}%: above the referral threshold ({thr}%) (model estimate)"})
+            continue
+        for pat, tr, en in _URGENT_REASONS:
+            if re.match(pat, r):
+                out.append({"tr": re.sub(pat, tr, r), "en": re.sub(pat, en, r)})
+                break
+        else:
+            out.append({"tr": r, "en": ""})
+    return out
+
+
+def symptom_verdict(risk_result: dict) -> dict:
+    """Birinci soru: bildirilen belirtiler için ne öneriliyor? urgent | advise | none. Metinler modelin kendi
+    öneri ve belirti notu alanlarından gelir (uygulamanın sonuç ekranıyla aynı); "tanı koymaz" cümlesi raporun
+    altındaki uyarıda durduğu için burada tekrar edilmez."""
+    sa = risk_result.get("symptom_assessment") or {}
+    cut = lambda t, tail: (t or "").replace(tail, "").strip()
+    if risk_result.get("urgent_assessment"):
+        return {"kind": "urgent", "title_tr": "Kısa sürede bir hekime başvurulmalı",
+                "title_en": "Prompt assessment by a physician is advised",
+                "reasons": urgent_reason_lines(risk_result),
+                "text_tr": cut(risk_result.get("recommendation_tr"), " Bu bir tarama aracıdır, tanı koymaz."),
+                "text_en": cut(risk_result.get("recommendation_en"), " This is a screening tool, not a diagnosis.")}
+    if sa.get("level") == "low" and sa.get("message_tr"):
+        return {"kind": "advise", "title_tr": "Belirtiler sürerse aile hekimine başvurulmalı",
+                "title_en": "See the family physician if the symptoms persist", "reasons": [],
+                "text_tr": sa["message_tr"], "text_en": sa.get("message_en") or ""}
+    return {"kind": "none", "title_tr": "Belirti bildirilmedi; belirtiler için başvuru gerekmiyor",
+            "title_en": "No symptom reported; no visit is needed for symptoms", "reasons": [],
+            "text_tr": "Geçmeyen öksürük, nefes darlığı, göğüs ağrısı, kan tükürme ya da istemsiz kilo kaybı gibi yeni bir "
+                       "belirti olursa hekime başvurulmalı.",
+            "text_en": "A physician should be seen if a new symptom appears, such as a cough that does not go away, "
+                       "breathlessness, chest pain, coughing up blood or unintended weight loss."}
+
+
+def screening_verdict(p6: float, screening: dict, symptom_kind: str) -> dict:
+    """İkinci soru: düşük doz BT ile tarama. İki ölçüt ayrı ayrı gösterilir, çünkü ayrışabilirler: 6 yıllık risk
+    (PLCOm2012 eşiği) ve USPSTF 2021 ölçütleri (yaş, paket-yıl, bırakma süresi). Biri karşılanıyorsa tarama
+    hekimle görüşülmeli denir (uzman doğrulamasında modelin tarama cevabı da böyle tanımlandı)."""
+    from model.plcom2012 import SCREEN_THRESHOLD
+    thr = SCREEN_THRESHOLD * 100
+    by_risk = p6 >= thr
+    elig = (screening or {}).get("eligible")
+    rows = [{"met": by_risk,
+             "tr": f"6 yıllık risk {_pct(p6)}; tarama eşiği %{_num(thr)} (PLCOm2012):",
+             "en": f"6-year risk {_pct(p6, False)}; screening threshold {_num(thr, False)}% (PLCOm2012):",
+             "state_tr": "eşiğin üzerinde" if by_risk else "eşiğin altında", "state_en": "above" if by_risk else "below"}]
+    crit_tr = "USPSTF 2021 ölçütleri (50–80 yaş, en az 20 paket-yıl, içiyor ya da son 15 yılda bırakmış):"
+    crit_en = "USPSTF 2021 criteria (age 50–80, at least 20 pack-years, smokes or quit within 15 years):"
+    if elig is True:
+        rows.append({"met": True, "tr": crit_tr, "en": crit_en, "state_tr": "karşılıyor", "state_en": "met"})
+    else:
+        why_tr, why_en = (screening or {}).get("message_tr") or "", (screening or {}).get("message_en") or ""
+        state = ("belirlenemedi", "could not be determined") if elig is None else ("karşılamıyor", "not met")
+        rows.append({"met": False, "tr": crit_tr, "en": crit_en, "state_tr": state[0], "state_en": state[1],
+                     "why_tr": why_tr, "why_en": why_en})
+    if by_risk or elig is True:
+        out = {"kind": "yes", "title_tr": "Düşük doz BT ile tarama hekimle görüşülmeli",
+               "title_en": "Low-dose CT screening should be discussed with a physician"}
+    elif elig is None:
+        out = {"kind": "unknown", "title_tr": "Tarama uygunluğu belirlenemedi",
+               "title_en": "Eligibility for screening could not be determined"}
+    else:
+        out = {"kind": "no", "title_tr": "Şu an tarama ölçütlerini karşılamıyor",
+               "title_en": "Does not meet the screening criteria at present"}
+    out["rows"] = rows
+    out["note_tr"] = out["note_en"] = ""
+    if out["kind"] == "yes" and symptom_kind in ("urgent", "advise"):
+        out["note_tr"] = "Önce belirtiler değerlendirilmelidir."
+        out["note_en"] = "The symptoms should be assessed first."
+    return out
+
+
+def estimate_cells(p6: float, risk_result: dict) -> list:
+    """İki tahmin yan yana, her biri kendi eşiğiyle. Tam skor (iki katman birlikte) 21 Ara 2026'da rapordan
+    çıkarıldı: iki farklı zaman ufkunu karıştırıyordu ve eşiği olmadığı için okuyana bir şey söylemiyordu."""
+    from model.plcom2012 import SCREEN_THRESHOLD
+    def scale(value, thr):
+        top = max(2 * thr, value * 1.15)
+        return round(min(100, value / top * 100), 1), round(thr / top * 100, 1)
+    thr6 = SCREEN_THRESHOLD * 100
+    up6 = p6 >= thr6
+    fill, tick = scale(p6, thr6)
+    cells = [{"label_tr": "6 yıllık akciğer kanseri riski (risk etkenlerinden)",
+              "label_en": "6-year lung cancer risk (from risk factors)",
+              "value": _pct(p6), "color": "#0e6b6b" if up6 else "#5a6b70", "fill": fill, "tick": tick,
+              "threshold": f"%{_num(thr6)}",
+              "note_tr": ("Tarama eşiğinin üzerinde" if up6 else "Tarama eşiğinin altında") + " (PLCOm2012)",
+              "note_en": ("Above" if up6 else "Below") + " the screening threshold (PLCOm2012)"}]
+    sa = risk_result.get("symptom_assessment") or {}
+    lab_tr = "Bugünkü belirtilerin akciğer kanserine bağlı olma olasılığı (model tahmini)"
+    lab_en = "Probability that today's symptoms are due to lung cancer (model estimate)"
+    if sa.get("level") in ("low", "elevated") and sa.get("percent") is not None:
+        thr = sa.get("threshold", 0.03) * 100
+        up = sa["level"] == "elevated"
+        fill, tick = scale(sa["percent"], thr)
+        by_rule = bool(risk_result.get("urgent_assessment")) and not up
+        cells.append({"label_tr": lab_tr, "label_en": lab_en, "value": _pct(sa["percent"]),
+                      "color": "#b3261e" if up else "#5a6b70", "fill": fill, "tick": tick, "threshold": f"%{thr:g}",
+                      "note_tr": ("Sevk eşiğinin üzerinde" if up else "Sevk eşiğinin altında") + " (NICE NG12)"
+                                 + ("; kısa sürede hekim önerisi bu sayıya değil yukarıdaki kurala dayanıyor" if by_rule else ""),
+                      "note_en": ("Above" if up else "Below") + " the referral threshold (NICE NG12)"
+                                 + ("; the advice to see a physician soon rests on the rule above, not on this number" if by_rule else "")})
+    else:
+        cells.append({"label_tr": lab_tr, "label_en": lab_en, "value": "—", "color": "#8a9a9d", "fill": 0, "tick": None,
+                      "threshold": "", "note_tr": "Belirti bildirilmedi", "note_en": "No symptom reported"})
+    return cells
+
+
 def _determine_risk_level(score: float) -> str:
     """Determine risk level from score percentage."""
     if score < 5.0:
@@ -290,8 +438,8 @@ def prepare_template_data(risk_result: dict, evidence: dict = None) -> dict:
     from model.screening import assess_screening_eligibility
     screening = risk_result.get("screening") or assess_screening_eligibility(evidence or {})
 
-    # v3: iki katman — ana gösterge 6 yıllık TARAMA riski (risk etkenleri), belirtiler ayrı satır +
-    # NICE alarmı; öneri metni motorun ürettiği (katman + alarm). v2 raporu eskisi gibi tek skor.
+    # v3: rapor iki soruyla açılır (belirtiler için ne öneriliyor, tarama öneriliyor mu), sayılar sonra gelir;
+    # öneri metinleri motorun ürettiği metinlerdir. v2 raporu eskisi gibi tek skor.
     def _fmt(x):
         return f"{x:.2f}" if x < 10 else f"{x:.1f}"
     is_v3 = risk_result.get("risk_6y_factors") is not None
@@ -304,33 +452,23 @@ def prepare_template_data(risk_result: dict, evidence: dict = None) -> dict:
                   "level_tr": (risk_result.get("risk_level_factors_display_tr") or RISK_LEVEL_LABELS[lvl6]["tr"])
                   .replace("i", "İ").replace("ı", "I").upper(),                     # Türkçe büyük harf (EŞİĞİNİN)
                   "level_en": (risk_result.get("risk_level_factors_display_en") or RISK_LEVEL_LABELS[lvl6]["en"]).upper()}
-        context_lines = [x for x in (
-            ((risk_result.get("frequency") or {}).get("message_tr") or risk_result.get("relative_message_tr"),
-             (risk_result.get("frequency") or {}).get("message_en") or risk_result.get("relative_message_en")),
-            ((risk_result.get("projection") or {}).get("message_tr"), (risk_result.get("projection") or {}).get("message_en")),
-        ) if x[0]]
-        sa = risk_result.get("symptom_assessment") or {}
+        fr = risk_result.get("frequency") or {}
+        context_lines = [x for x in ((fr.get("message_tr") or risk_result.get("relative_message_tr"),
+                                      fr.get("message_en") or risk_result.get("relative_message_en") or ""),) if x[0]]
+        pr = risk_result.get("projection") or {}
+        projection = ({"age": pr["age"], "cont": f"%{_num(pr['continue_6y'])}", "quit": f"%{_num(pr['quit_6y'])}"}
+                      if pr.get("age") is not None and pr.get("continue_6y") is not None and pr.get("quit_6y") is not None
+                      else None)
         full_line = None
-        # Üç sayı yan yana, aynı punto, renkle ayrılmış (17 Kas 2026): 6 yıllık risk · belirti katmanı · tam skor
-        col6 = {"low": "#546e7a", "moderate": "#d35400", "high": "#c0392b"}[lvl6]
-        thr6 = "eşik / threshold %1.5 (PLCOm2012)"
-        cells = [{"label": "6 yıllık risk (risk etkenleri) / 6-year risk (risk factors)", "value": f"%{_fmt(p6)}",
-                  "note": f"{risk_result.get('risk_level_factors_display_tr') or RISK_LEVEL_LABELS[lvl6]['tr']} — {thr6}",
-                  "color": col6}]
-        if sa.get("level") in ("low", "elevated"):
-            up = sa["level"] == "elevated"
-            cells.append({"label": "Belirti katmanı: bugünkü belirtilerin akciğer kanserine bağlı olma olasılığı / "
-                                   "Symptom layer: probability that current symptoms are due to lung cancer",
-                          "value": f"%{_fmt(sa['percent'])}",
-                          "note": ("Eşiğin üzerinde / above threshold" if up else "Eşiğin altında / below threshold")
-                                  + f" — eşik / threshold %{sa['threshold'] * 100:g} (NICE NG12); model tahmini",
-                          "color": "#c0392b" if up else "#546e7a"})
-        else:
-            cells.append({"label": "Belirti katmanı / Symptom layer", "value": "—",
-                          "note": "Belirti bildirilmedi / no symptoms reported", "color": "#90a4ae"})
-        cells.append({"label": "Tam skor (iki katman birlikte) / Full score (both layers)", "value": f"%{_fmt(score)}",
-                      "note": "Karma zaman ufku; ek bilgi, bantlanmaz / mixed horizon; supplementary, not banded",
-                      "color": "#37474f"})
+        symptoms_advice = symptom_verdict(risk_result)
+        screening_advice = screening_verdict(p6, screening, symptoms_advice["kind"])
+        symptoms_advice["topic"] = "Belirtiler: hekime başvuru / Symptoms: seeing a physician"
+        screening_advice["topic"] = "Tarama: düşük doz BT / Screening: low-dose CT"
+        # Yapılacak bir şey söyleyen kart üstte: belirti yokken tarama öneriliyorsa önce tarama okunur
+        first_screening = symptoms_advice["kind"] == "none" and screening_advice["kind"] == "yes"
+        advice = {"symptoms": symptoms_advice, "screening": screening_advice,
+                  "cards": [screening_advice, symptoms_advice] if first_screening else [symptoms_advice, screening_advice]}
+        cells = estimate_cells(p6, risk_result)
         if risk_result.get("urgent_assessment"):
             alarm = {**alarm, "level": "urgent", "reasons_tr": risk_result.get("urgent_reasons_tr") or [],
                      "message_tr": alarm.get("message_tr") or "Kısa sürede bir hekim değerlendirmesi önerilir.",
@@ -347,6 +485,7 @@ def prepare_template_data(risk_result: dict, evidence: dict = None) -> dict:
         banner = {"label": "Risk Skoru / Risk Score", "value": f"{score:.1f}", "level": risk_level,
                   "level_tr": RISK_LEVEL_LABELS[risk_level]["tr"], "level_en": RISK_LEVEL_LABELS[risk_level]["en"]}
         full_line, rec_level, context_lines, cells = None, risk_level, [], []
+        advice, projection = None, None
         rec_tr, rec_en = RECOMMENDATIONS[risk_level]["tr"], RECOMMENDATIONS[risk_level]["en"]
         rf_source = "NLST Clinical Trial (n=53,452), NCI/NIH"
         sym_source = "Hamilton (2005), Beckles (2003), Kvale (2006), Hopwood (2000)"
@@ -354,7 +493,9 @@ def prepare_template_data(risk_result: dict, evidence: dict = None) -> dict:
     return {
         "banner": banner,
         "full_line": full_line,
-        "score_cells": cells,
+        "advice": advice,
+        "estimates": cells,
+        "projection": projection,
         "context_lines": context_lines,
         "alarm": alarm if alarm.get("level") == "urgent" else None,
         "screening": screening,

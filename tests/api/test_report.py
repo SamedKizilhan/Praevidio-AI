@@ -71,3 +71,91 @@ def test_report_without_risk_factors_or_answers(engine):
     ev = {"AGE": 0, "_age_exact": 30, "GENDER": 0, "SMOKING": 0, "_pack_years": 0}
     html = render_html(prepare_template_data(engine.predict_risk(ev), ev))
     assert "No codable risk factor reported" in html and html.count("Cevaplanmadı / Not answered") == 7
+
+
+# ---------------------------------------------------------------------------------------------------------
+# 21 December 2026: the report opens with what is advised. Until then its largest element was the 6-year risk
+# with the words "below the screening threshold", also for a person who was advised to see a physician soon,
+# and the advice itself stood at the end. A third number, the "full score" of both layers together, mixed two
+# time horizons and had no threshold; it was removed on the advisor's remark. Screening (low-dose CT for a
+# person without symptoms) and the assessment of symptoms (chest X-ray) are now two separate cards.
+# ---------------------------------------------------------------------------------------------------------
+from report.report_generator import _pct  # noqa: E402
+
+NO = {"COUGHING": 0, "SHORTNESS_OF_BREATH": 0, "CHEST_PAIN": 0, "WHEEZING": 0, "FATIGUE": 0, "HEMOPTYSIS": 0, "WEIGHT_LOSS": 0}
+BASE = {"FAMILY_HISTORY": 0, "ASBESTOS": 0, "COPD": 0, "AIR_POLLUTION": 1}
+# name: (evidence, symptoms card, screening card, [6-year risk above the threshold, USPSTF criteria met])
+SCENARIOS = {
+    "rule fires, no screening (report of 20 December)": (
+        {**BASE, **NO, "AGE": 0, "_age_exact": 48, "GENDER": 1, "SMOKING": 1, "_cigs_per_day": 40, "_years_smoked": 10,
+         "_pack_years": 20.0, "FAMILY_HISTORY": 1, "WHEEZING": 1, "FATIGUE": 1, "WEIGHT_LOSS": 1}, "urgent", "no", [False, False]),
+    "rule fires and screening on both criteria (card K-A)": (
+        {**BASE, **NO, "AGE": 2, "_age_exact": 64, "GENDER": 1, "SMOKING": 1, "_cigs_per_day": 20, "_years_smoked": 35,
+         "_pack_years": 35.0, "ASBESTOS": 1, "COUGHING": 1}, "urgent", "yes", [True, True]),
+    "nothing (card K-B)": (
+        {**BASE, **NO, "AGE": 1, "_age_exact": 57, "GENDER": 0, "SMOKING": 0, "_pack_years": 10.0, "_years_quit": 10,
+         "FAMILY_HISTORY": 1}, "none", "no", [False, False]),
+    "one symptom in a never-smoker (card K-C)": (
+        {**BASE, **NO, "AGE": 0, "_age_exact": 45, "GENDER": 1, "SMOKING": 0, "_pack_years": 0, "AIR_POLLUTION": 2,
+         "FATIGUE": 1}, "advise", "no", [False, False]),
+    "screening on the risk alone (quit 18 years ago)": (
+        {**BASE, **NO, "AGE": 4, "_age_exact": 77, "GENDER": 0, "SMOKING": 0, "_pack_years": 40.0, "_years_quit": 18},
+        "none", "yes", [True, False]),
+    "screening on the criteria alone (risk below 1.51 %)": (
+        {**BASE, **NO, "AGE": 0, "_age_exact": 52, "GENDER": 0, "SMOKING": 1, "_cigs_per_day": 15, "_years_smoked": 28,
+         "_pack_years": 21.0}, "none", "yes", [False, True]),
+    "haemoptysis at 29": (
+        {**BASE, **NO, "AGE": 0, "_age_exact": 29, "GENDER": 1, "SMOKING": 0, "_pack_years": 0, "HEMOPTYSIS": 1},
+        "urgent", "no", [False, False]),
+    "symptom layer above 3 %": (
+        {**BASE, **NO, "AGE": 4, "_age_exact": 72, "GENDER": 1, "SMOKING": 1, "_cigs_per_day": 20, "_years_smoked": 50,
+         "_pack_years": 50.0, "FAMILY_HISTORY": 1, "ASBESTOS": 1, "AIR_POLLUTION": 2, "COUGHING": 1, "HEMOPTYSIS": 1,
+         "WEIGHT_LOSS": 1}, "urgent", "yes", [True, True]),
+}
+
+
+def test_report_opens_with_the_advice_and_has_no_combined_score(engine):
+    data = prepare_template_data(engine.predict_risk(EVIDENCE), EVIDENCE)
+    html = render_html(data)
+    assert "Tam skor" not in html and "Full score" not in html and "iki katman birlikte" not in html
+    assert len(data["estimates"]) == 2 and "Tek bir skorda birleştirilmezler" in html
+    order = [html.index(x) for x in ("Bu rapora göre öneri", "Kısa sürede bir hekime başvurulmalı", "Modelin iki tahmini",
+                                     "Hasta Profili")]
+    assert order == sorted(order)                                     # advice first, numbers second, tables after
+    assert "Öneriler / Recommendations" not in html                   # the advice is not repeated at the end
+    # what "screening" means is said where the word is used: low-dose CT without symptoms, not the chest X-ray
+    assert "düşük doz bilgisayarlı tomografidir (BT)" in html and "göğüs röntgeniyle değerlendirilmesinden ayrı" in html
+
+
+@pytest.mark.parametrize("name", list(SCENARIOS))
+def test_the_two_cards_in_every_scenario(engine, name):
+    ev, symptoms, screening, criteria = SCENARIOS[name]
+    result = engine.predict_risk(ev)
+    data = prepare_template_data(result, ev)
+    adv = data["advice"]
+    assert (adv["symptoms"]["kind"], adv["screening"]["kind"]) == (symptoms, screening)
+    assert [r["met"] for r in adv["screening"]["rows"]] == criteria   # the two criteria are shown apart
+    assert (symptoms == "urgent") == bool(result["urgent_assessment"])
+    if symptoms == "urgent":                                          # every reason is given in both languages
+        assert adv["symptoms"]["reasons"] and all(r["tr"] and r["en"] for r in adv["symptoms"]["reasons"])
+    # the card that asks for something comes first; with symptoms the screening card says to assess them first
+    assert (adv["cards"][0] is adv["screening"]) == (symptoms == "none" and screening == "yes")
+    assert bool(adv["screening"]["note_tr"]) == (screening == "yes" and symptoms != "none")
+    html = render_html(data)
+    assert adv["symptoms"]["title_tr"] in html and adv["screening"]["title_tr"] in html and "%0,00" not in html
+
+
+def test_the_estimate_says_when_the_advice_rests_on_the_rule(engine):
+    """Symptom estimate 1.06 %, below the 3 % threshold, next to "see a physician soon": the report of 20 December
+    left the reader to work out that the advice came from the NICE rule."""
+    ev = SCENARIOS["rule fires, no screening (report of 20 December)"][0]
+    cells = prepare_template_data(engine.predict_risk(ev), ev)["estimates"]
+    assert cells[0]["value"] == "%0,83" and cells[1]["value"] == "%1,06"          # Turkish decimals, as in the app
+    assert "Sevk eşiğinin altında" in cells[1]["note_tr"] and "kurala dayanıyor" in cells[1]["note_tr"]
+    ev = SCENARIOS["symptom layer above 3 %"][0]
+    data = prepare_template_data(engine.predict_risk(ev), ev)
+    assert "Sevk eşiğinin üzerinde" in data["estimates"][1]["note_tr"] and "kurala" not in data["estimates"][1]["note_tr"]
+    assert any(r["tr"].startswith("Belirti tahmini") for r in data["advice"]["symptoms"]["reasons"])
+    ev = SCENARIOS["nothing (card K-B)"][0]
+    assert prepare_template_data(engine.predict_risk(ev), ev)["estimates"][1]["value"] == "—"
+    assert _pct(0.004) == "%0,01'den az" and _pct(0.004, tr=False) == "below 0.01%" and _pct(12.34) == "%12,3"
