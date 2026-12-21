@@ -126,16 +126,16 @@ empty template. The model's own answers have been in the repository unchanged si
 
 ## Amendment of 13 December 2026
 
-The form is no longer filled in by chest physicians only: a resident in the second year of training in chest
+The form is no longer filled in by chest physicians only: a resident in chest
 diseases has filled it in, and a specialist in internal medicine may follow. The rule under *Who counts as an
 expert* was added for this reason. It was fixed before the answers of any rater other than a chest physician were
 imported or analysed, and each rater's role follows from their training status, not from their answers. The same
 day a line of help text was added under the form's question on years in the specialty, asking residents to say
 so; the cases and their questions were not touched.
 
-**Basis of each role.** Every rater was asked. E1 is a chest physician of long standing and E2 a resident. E3 and
-E4 answered "Göğüs hastalıkları, 1. yıl" on the form without calling themselves residents; both confirmed on
-being asked that they are chest physicians in the first year after qualifying.
+**Basis of each role.** Every rater was asked. E1, E3 and E4 are chest physicians who have completed their
+specialty training; E2 is a resident in chest diseases. Nothing beyond the role is recorded here, so that a rater
+cannot be identified from the repository.
 
 **15 December 2026.** The introduction of the form was reworded, because a reader took its first sentence to mean
 that they were expected to take part in a voice interview. It now says what the app does, that the reader is only
