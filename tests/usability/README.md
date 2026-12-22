@@ -2,7 +2,7 @@
 
 *English first; the Turkish original, including the texts that are read to participants, follows below.*
 
-**Purpose.** To see whether people of different ages can complete the voice interview on their own, what happens when the app mishears them or they need to correct or ask something, and above all whether they understand what the result and the report tell them to do. Ease of use is measured with a standard scale (SUS). Sessions: **18–20 December 2026**, on the frozen application.
+**Purpose.** To see whether people of different ages can complete the voice interview on their own, what happens when the app mishears them or they need to correct or ask something, and above all whether they understand what the result and the report tell them to do. Ease of use is measured with a standard scale (SUS). Sessions: **22 December 2026**, three participants, on the application as of 21 December (the layout of the physician's report dates from that day). Results: [`sus_results.md`](sus_results.md). The first SUS item was put without the word "frequently" ("sıklıkla"), because the application is meant to be used once or rarely; the scores are therefore not strictly comparable with published norms.
 
 **Participants.** Five to eight adult volunteers; at least two over 50 (the target group) and at least one with little experience of technology. Five participants reveal most usability problems; with a sample of this size the SUS score is indicative only.
 
@@ -61,7 +61,7 @@ Answers are entered in `sus_answers.csv` and `make sus` is run. SUS: odd-numbere
 
 ## Türkçe: Kullanılabilirlik testi protokolü (SUS-TR)
 
-**Amaç.** Farklı yaşlardaki kişilerin sesli görüşmeyi kendi başlarına tamamlayıp tamamlayamadığını, uygulama yanlış anladığında ya da kişi bir şeyi düzeltmek ya da sormak istediğinde ne olduğunu ve en önemlisi sonucun ve raporun ne yapmalarını söylediğini anlayıp anlamadıklarını görmek. Kullanım kolaylığı standart bir ölçekle (SUS) ölçülür. Oturumlar: **18–20 Aralık 2026**, dondurulmuş uygulamayla.
+**Amaç.** Farklı yaşlardaki kişilerin sesli görüşmeyi kendi başlarına tamamlayıp tamamlayamadığını, uygulama yanlış anladığında ya da kişi bir şeyi düzeltmek ya da sormak istediğinde ne olduğunu ve en önemlisi sonucun ve raporun ne yapmalarını söylediğini anlayıp anlamadıklarını görmek. Kullanım kolaylığı standart bir ölçekle (SUS) ölçülür. Oturumlar: **22 Aralık 2026**, üç katılımcı, uygulamanın 21 Aralık'taki hâliyle (hekim raporunun düzeni o güne aittir). Sonuçlar: [`sus_results.md`](sus_results.md).
 
 **Katılımcılar.** 5–8 gönüllü yetişkin; en az ikisi 50 yaş üstü (hedef kitle), en az biri teknolojiyle az haşır neşir. Katılımcılar **kendi sağlık bilgilerini vermez**; karttaki kurgusal kişi olarak cevap verir. Ad yerine kod (K1, K2, …) kullanılır.
 
