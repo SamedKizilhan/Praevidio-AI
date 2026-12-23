@@ -118,10 +118,19 @@ def v13_section(ev: dict) -> list:
     for label, e, g in more:
         x = run(e, g)[2]
         L.append(f"| {label} | {f2(x)} | {'yes' if x >= 3 else 'no'} |")
+    # the same four symptoms in a person under 40 with a much heavier history: the layer is not tied to age
+    heavy = {**ev, "_age_exact": 39, "_cigs_per_day": 40, "_years_smoked": 20, "_pack_years": 40.0,
+             "ASBESTOS": 1, "AIR_POLLUTION": 2}
+    hp6, _, hlayer = run(heavy, eng)
     L += ["", "Without haemoptysis, no combination of symptoms brings this 35-year-old to the threshold. The only setting that "
           "does is the one without the common cause, in which the symptoms count as independent evidence; that setting "
           "was removed in November because it gave implausibly high scores to people with several everyday symptoms. "
-          "Below 40 the model therefore advises prompt assessment for haemoptysis and for nothing else. The layer "
+          "This is a statement about the person of V13 and the variants in the table, not about everyone under 40: "
+          "the symptom layer applies at any age. A woman of 39 with 40 pack-years, a family history, occupational "
+          f"exposure and high air pollution who reports the same four symptoms has a 6-year risk of {f2(hp6)} and a "
+          f"symptom layer of {f2(hlayer)}, and is advised prompt assessment"
+          f"{'' if hlayer >= 3 else ' (NOT above the threshold: check this sentence)'}. For a young person with a "
+          "moderate smoking history, however, the age limit of the rule leaves haemoptysis as the only trigger. The layer "
           "measures how likely a lung cancer is; the raters were asked what the symptoms call for, and two months of "
           "cough, breathlessness, chest pain and weight loss call for assessment whatever the cause. The model already "
           "reasons this way about haemoptysis. Variant A below extends the same reasoning to two or more symptoms.", ""]
